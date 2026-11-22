@@ -52,4 +52,3 @@ Thư mục `data/` chứa đầy đủ 2 bộ dữ liệu cốt lõi theo đúng
 | **Dấu thời gian (Timestamp)** | **CÓ** (8 tháng liên tiếp trong 2026) | Không có (Dùng cho kiểm thử không phụ thuộc thời gian) |
 | **Trọng tâm kiểm chứng** | H1 (Concept Drift), H2 & H3 (Active Learning) | H4 (Hiệu quả đặc trưng Unicode vs Lexical-only) |
 | **Thí nghiệm tương ứng** | E0, E1, E2, E3, E7 | E4, E5, E6 (Ablation Study) |
-| **Thành viên chủ trì** | Tâm (Baseline), Trang (Active Learning) | **Minh (Unicode, UTS #39, Reproducibility)** |
