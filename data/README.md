@@ -1,10 +1,7 @@
-# TÀI LIỆU MÔ TẢ DỮ LIỆU & BÁO CÁO NGUỒN GỐC (DATA PROVENANCE & SPECIFICATION)
-## Bộ dữ liệu Thời gian Thực tế Đạt chuẩn NCKH (Real-World Temporal Benchmark - 8 Windows 2026)
+# TÀI LIỆU MÔ TẢ DỮ LIỆU và BÁO CÁO NGUỒN GỐC 
+## Bộ dữ liệu Thời gian Thực tế 
 
-* **Tên tệp dữ liệu:** `real_temporal_benchmark_8windows.csv`
-* **Vị trí lưu trữ:** `data/real_temporal_benchmark_8windows.csv`
 * **Quy mô:** **20,042 dòng** (10,021 Phishing : 10,021 Benign)
-* **Khung thời gian:** 8 tháng liên tiếp trong năm 2026 (01/2026 – 08/2026)
 * **Đề tài:** Nghiên cứu phát hiện URL Phishing dựa trên học máy (Active Learning & Homograph Attack)
 
 ---
