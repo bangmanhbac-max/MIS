@@ -1,4 +1,4 @@
-# TÀI LIỆU DỮ LIỆU & BÁO CÁO NGUỒN GỐC (DATA SPECIFICATION & PROVENANCE)
+# TÀI LIỆU MÔ TẢ DỮ LIỆU VÀ BÁO CÁO NGUỒN GỐC
 ## Hệ thống Dữ liệu Nghiên cứu Hoàn chỉnh: Benchmark Thời gian & Phishing Đồng hình
 
 Thư mục `data/` chứa đầy đủ 2 bộ dữ liệu cốt lõi theo đúng đề cương Thuyết minh NCKH:
