@@ -1,0 +1,22 @@
+Model,Window,F1,PR_AUC,FPR
+Logistic Regression,2,0.9958,0.9997,0.0046
+Logistic Regression,3,0.981,0.9975,0.0075
+Logistic Regression,4,0.9488,0.9888,0.0073
+Logistic Regression,5,0.9505,0.9898,0.0102
+Logistic Regression,6,0.9462,0.9889,0.01
+Logistic Regression,7,0.956,0.9914,0.0162
+Logistic Regression,8,0.9153,0.9854,0.0214
+Random Forest,2,0.9962,0.9994,0.0021
+Random Forest,3,0.9816,0.9969,0.0015
+Random Forest,4,0.9545,0.9831,0.0036
+Random Forest,5,0.9582,0.9886,0.0034
+Random Forest,6,0.9461,0.9916,0.0089
+Random Forest,7,0.957,0.9912,0.0116
+Random Forest,8,0.914,0.987,0.0161
+LightGBM,2,0.9956,0.9996,0.003
+LightGBM,3,0.9832,0.9977,0.0015
+LightGBM,4,0.9496,0.9892,0.0036
+LightGBM,5,0.9593,0.9913,0.0011
+LightGBM,6,0.9588,0.9931,0.0078
+LightGBM,7,0.9618,0.9928,0.0081
+LightGBM,8,0.907,0.9887,0.0161

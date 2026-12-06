@@ -1,0 +1,4 @@
+Bo Dac Trung,Accuracy,F1,Recall,PR_AUC,FPR
+1. Lexical-only (Truyen thong),0.8132,0.8001,0.7489,0.9057,0.1228
+2. Lexical + Unicode tho,0.9432,0.9423,0.9288,0.9858,0.0424
+3. Dual-View + Delta (UniGuard),0.9431,0.942,0.927,0.9858,0.0409

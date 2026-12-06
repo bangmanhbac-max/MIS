@@ -1,0 +1,35 @@
+# Cấu hình dự án NCKH Phishing URL Detection
+project_name: "NCKH PHISHING URL DETECTION"
+version: "1.0.0"
+
+# Cấu hình hạt ngẫu nhiên (Seeds) thống nhất cho cả nhóm
+seeds:
+  default: 42
+  reproducibility_seeds: [42, 123, 456, 789, 2026]
+
+# Quy ước đường dẫn
+paths:
+  raw_data: "data/raw"
+  processed_data: "data/processed"
+  splits_data: "data/splits"
+  results: "results"
+  reports: "reports"
+
+# Cấu hình Audit Homograph (Nhiệm vụ T13 của Minh)
+homograph_audit:
+  # Cột nhạy cảm/thông tin nội bộ của bộ sinh bắt buộc phải loại bỏ khỏi đặc trưng huấn luyện
+  leakage_columns:
+    - "edit_dist_to_source"
+    - "visual_sim_score"
+    - "generation_method"
+  label_column: "label"
+  synthetic_column: "is_synthetic"
+  source_domain_column: "source_domain"
+  url_column: "url"
+
+# Cấu hình Đặc trưng Unicode (Nhiệm vụ T14 của Minh)
+unicode_features:
+  uts39_skeleton_enabled: true
+  punycode_prefix: "xn--"
+  detect_mixed_script: true
+  detect_zero_width: true

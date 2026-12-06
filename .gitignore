@@ -221,3 +221,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Raw uncleaned data dumps (reproducible via scripts/download_real_data.py)
+data/raw/*.csv
+data/raw/homograph/
+

@@ -1,2 +1,188 @@
-# phising-url-detection
-Temporal Phishing URL Detection with Budgeted Active Learning and Homograph Robustness  Private
+# UniGuard-ACL: Unicode-Guided Active-Continual Learning for Phishing URL Detection
+
+[![Python 3.12](https://img.shields.io/badge/Python-3.12-blue.svg)](https://www.python.org/)
+[![LightGBM](https://img.shields.io/badge/Backbone-LightGBM%20%7C%20RF%20%7C%20LR-brightgreen.svg)](https://lightgbm.readthedocs.io/)
+[![Unicode UTS #39](https://img.shields.io/badge/Security-Unicode%20UTS%20%2339-orange.svg)](https://www.unicode.org/reports/tr39/)
+[![Leakage-Free](https://img.shields.io/badge/Benchmark-Zero%20Domain%20Overlap-success.svg)](data/README.md)
+
+> **Hệ thống Phát hiện URL Lừa đảo trên Dòng dữ liệu Thực tế (Concept Drift) & Tấn công Đồng hình Unicode (IDN Homograph)** với cơ chế **Biểu diễn Kép Hai Góc Nhìn (Dual-View)**, **Gán nhãn giả Cổng Kép (Dual-Gated Pseudo-Labeling)** và **Bộ nhớ Ký ức Phân tầng Bảo toàn Biến cố Hiếm (Stratified Replay Buffer)**.
+
+---
+
+## 📌 Tổng quan & Động lực Nghiên cứu
+
+Trong vận hành an ninh mạng thực tế (**URL-only Phishing Detection** — phân loại trực tiếp từ chuỗi URL không cần tải HTML), các mô hình học máy truyền thống thường thất bại trước **3 thách thức đồng thời**:
+
+1. **Trôi dạt Khái niệm theo Thời gian (*Concept Drift*)**: Kẻ tấn công liên tục thay đổi cấu trúc tên miền và chiến dịch lừa đảo qua từng tháng, khiến các mô hình huấn luyện tĩnh suy giảm hiệu năng rõ rệt.
+2. **Nút thắt Chi phí Gán nhãn (*Labeling Bottleneck*)**: Không thể gán nhãn thủ công 100% lưu lượng URL khổng lồ mỗi ngày. Học chủ động (*Active Learning*) chỉ cho phép hỏi chuyên gia với ngân sách rất nhỏ (ví dụ $B \in \{1\%, 5\%, 10\%\}$), trong khi gán nhãn giả thông thường (*Pseudo-labeling*) lại dễ tự đầu độc (*Confirmation Bias*) khi phân phối dữ liệu thay đổi.
+3. **Tấn công Đồng hình & "Quên Biến cố Hiếm" (*IDN Homographs & Rare-Threat Amnesia*)**: Hacker sử dụng ký tự tiếng Nga (`о` Cyrillic), Hy Lạp (`ο`), Armenia (`հ`), mã Punycode (`xn--`), hoặc ký tự tàng hình Zero-width (`\u200B`) để giả mạo thương hiệu. Ngoài đời thực, dạng tấn công này chiếm tỷ lệ rất nhỏ ($< 0.1\%$), khiến các bộ lọc truyền thống bị "mù" và các mô hình cập nhật liên tục kiểu cửa sổ trượt (*Sliding Window*) nhanh chóng **quên sạch cách phát hiện tấn công đồng hình (*Catastrophic Forgetting*)**.
+
+**UniGuard-ACL** được thiết kế để giải quyết trọn vẹn cả 3 lỗ hổng trên trong một vòng lặp khép kín chạy mượt hoàn toàn trên CPU.
+
+---
+
+## 🏗️ Kiến trúc Hệ thống **UniGuard-ACL**
+
+```text
+                       [ URL ĐẾN TRONG CỬA SỔ THÁNG MỚI W_t ]
+                                         │
+            ┌────────────────────────────┴────────────────────────────┐
+            ▼                                                         ▼
+[ NHÁNH 1: RAW SURFACE VIEW ]                            [ NHÁNH 2: UTS #39 SKELETON VIEW ]
+  • Chuỗi URL & Domain nguyên bản                          • Giải mã IDNA Punycode (xn--)
+  • Độ dài, Shannon Entropy, tỷ lệ số/ký tự               • Ánh xạ UTS #39 Confusables (о -> o)
+  • Hệ chữ Unicode, Zero-width, BiDi                      • Gộp cụm ký tự ghép (rn -> m, vv -> w)
+            │                                             • Xóa ký tự tàng hình & tính lại Entropy
+            └────────────────────────────┬────────────────────────────┘
+                                         ▼
+                  [ MODULE TÍNH TOÁN ĐỘ LỆCH HAI GÓC NHÌN (Delta-View) ]
+                    • Tạo Vector Hợp nhất 53 chiều: Phi(u) = [V_raw, V_skel, Delta]
+                    • Kích hoạt Cờ An ninh Khung xương S(u) in {0, 1}
+                                         │
+                                         ▼
+                        [ BỘ PHÂN LOẠI CHÍNH: LightGBM (f_t) ]
+                              Xuất xác suất dự đoán P_t(u)
+                                         │
+      ┌──────────────────────────────────┼──────────────────────────────────┐
+      ▼                                  ▼                                  ▼
+[ NHÓM 1: MẪU MẬP MỜ ]          [ NHÓM 2: ĐỒNG THUẬN CAO ]        [ NHÓM 3: MÂU THUẪN KÉP ]
+ (Gần ngưỡng 0.5, độ bất         (AI cực tự tin P > 0.97 hoặc     (AI bảo SẠCH P < 0.25, NHƯNG
+  định cao nhất)                  P < 0.03 VÀ Cổng S(u) == 0)      Cổng Unicode báo S(u) == 1!)
+      │                                  │                                  │
+      ▼                                  ▼                                  ▼
+  ACTIVE LEARNING                NHÃN GIẢ AN TOÀN (ADAPT+)          👉 CỨU HỘ KHẨN CẤP!
+ (Hỏi chuyên gia trong           (Gán nhãn giả cân bằng,            (Cấm gán nhãn giả! Đẩy thẳng
+  ngân sách B = 1/5/10%)          trọng số học mềm w = 0.4)          vào đầu hàng đợi Active Learning)
+      │                                  │                                  │
+      └──────────────────────────────────┼──────────────────────────────────┘
+                                         ▼
+              [ BỘ NHỚ ĐỆM PHÂN TẦNG CÂN BẰNG LỚP (Stratified Replay Buffer) ]
+                • Ngăn Drift (70%): Duy trì xu hướng chiến dịch mới nhất
+                • Ngăn Rare-Threat (30%): Bảo toàn đối xứng nguyên mẫu đồng hình & neo sạch
+                                         │
+                                         ▼
+                   [ HUẤN LUYỆN CẬP NHẬT LIÊN TIẾP -> Mô hình f_{t+1} ]
+```
+
+### 4 Đóng góp Kỹ thuật Cốt lõi
+1. **Biểu diễn Kép 53 đặc trưng ([`src/features/dual_view.py`](src/features/dual_view.py))**: Song song hóa góc nhìn bề mặt (`Raw`) và khung xương chuẩn hóa **Unicode UTS #39** (`Skeleton`), tính toán vector độ lệch $\Delta$ giúp lột mặt nạ các từ khóa nhạy cảm bị che giấu (`lоgin` $\rightarrow$ `login`) và độ sai lệch quang học mà không cần biết trước thương hiệu gốc.
+2. **Gán nhãn giả Cổng Kép (*Disagreement-Aware Dual-Gate Pseudo-Labeling*)**: Chặn triệt để *Confirmation Bias* — chỉ cho phép gán nhãn giả `Benign` khi cả xác suất AI lẫn Cổng An ninh $\mathcal{S}(u)$ đều sạch tuyệt đối; tự động ưu tiên đưa các ca mâu thuẫn sang **Active Learning**.
+3. **Bộ nhớ Ký ức Phân tầng 70/30 ([`src/models/uniguard_acl.py`](src/models/uniguard_acl.py))**: Kết hợp *Reservoir* thích nghi *Drift* (70%) và ngăn bảo toàn biến cố hiếm cân bằng lớp (30%) với kích thước cố định nhỏ gọn ($K_{\max} = 1000$), giữ cho mô hình thích nghi cái mới mà không quên mối đe dọa đồng hình cũ.
+4. **Quy trình Kiểm toán Không Rò Rỉ Dữ liệu**: Loại bỏ triệt để 3 cột rò rỉ nhãn trong tập Kaggle gốc (`edit_dist_to_source`, `visual_sim_score`, `generation_method`) và áp dụng **Group-based Split** trên `source_domain` với **0 trùng lặp thương hiệu** giữa Train và Test.
+
+---
+
+## 📊 Hệ thống Dữ liệu & Kết quả Thực nghiệm Thực tế
+
+### 1. Bộ dữ liệu Chuẩn hóa (120.042 mẫu — Cân bằng 50/50)
+- **Dòng thời gian thực 2026 ([`data/real_temporal_benchmark_8windows.csv`](data/real_temporal_benchmark_8windows.csv))**: **20.042 mẫu** (`10.021 PhishTank` : `10.021 Tranco`), chia tuần tự theo 8 tháng liên tiếp (`W1` – `W8`, 01/2026 – 08/2026), không trùng lặp tên miền qua các cửa sổ.
+- **Tập Đồng hình Sạch Rò rỉ ([`data/homograph_clean_benchmark.csv`](data/homograph_clean_benchmark.csv))**: **100.000 mẫu** phủ 12 kỹ thuật tấn công đối kháng (`idn_cyrillic`, `idn_greek`, `punycode_encoded`, `zero_width`, `bidi_override`, `multi_char_ascii_homoglyph`...), chia **70.071 Train / 29.929 Test** với **0 trùng lặp `source_domain`**.
+
+![Tổng quan Dữ liệu](results/fig1_dataset_overview.png)
+
+### 2. Thí nghiệm H1: Suy giảm Hiệu năng theo Thời gian (*Concept Drift - No Update*)
+Khi huấn luyện mô hình tại `Window 1` và đóng băng không cập nhật qua `Window 2` $\rightarrow$ `Window 8`:
+
+| Mô hình (Huấn luyện W1) | W2 F1 | W4 F1 | W6 F1 | W8 F1 | Mức suy giảm (W2 $\rightarrow$ W8) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Logistic Regression** | 0.9958 | 0.9488 | 0.9462 | **0.9153** | -8.05% |
+| **Random Forest** | 0.9962 | 0.9545 | 0.9461 | **0.9140** | -8.22% |
+| **LightGBM** | 0.9956 | 0.9496 | 0.9588 | **0.9070** | -8.86% |
+
+![Concept Drift H1](results/fig2_h1_concept_drift.png)
+
+### 3. Thí nghiệm H4: Hiệu quả Unicode UTS #39 & Dual-View trên 29.929 Thương hiệu Mới
+Kiểm thử trên `data/splits/homograph_test.csv` (*Zero Domain Overlap*):
+
+| Bộ Đặc trưng (LightGBM) | Accuracy | F1-Score | Recall | PR-AUC | FPR (Báo động giả) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **1. Lexical-only (Truyền thống)** | 0.8132 | 0.8001 | 0.7489 | 0.9057 | 0.1228 |
+| **2. Lexical + Unicode thô** | 0.9432 | 0.9423 | 0.9288 | 0.9858 | 0.0424 |
+| **3. Dual-View + Delta (UniGuard)** | **0.9431** | **0.9420** | **0.9270** | **0.9858** | **0.0409** |
+
+> Đạt độ chính xác **100.00%** trên các nhóm `idn_cyrillic`, `idn_greek`, `idn_armenian_georgian`, `zero_width`, `bidi_override`, `syntax_spoofing`, `whole_script_substitution`, `idn_mixed_script` và **99.84%** trên `punycode_encoded`.
+
+![Phân tích theo Attack Type](results/fig3_h4_per_attack_type.png)
+
+### 4. Thí nghiệm H2, H3 & Đột phá H5: Đối đầu qua 8 Tháng (Ngân sách Nhãn $B = 5\%$)
+Mốc F1 trên tập Homograph tại Tháng 1 trước khi chạy dòng 8 tháng là **0.9088**. Sau khi chạy qua `W2` $\rightarrow$ `W8`:
+
+| Chiến lược cập nhật | Avg F1 (W2–W8) | Avg PR-AUC | Avg FPR | F1 Homograph sau W8 | Tỷ lệ Quên (*Forgetting Rate*) | Nhãn thật AL | Pool TB |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `no_update` (Tĩnh) | 0.9564 | 0.9930 | 0.0059 | 0.9088 | 0.0000 | 0 | 4.742 |
+| `random_cumulative` | 0.9657 | 0.9936 | 0.0073 | 0.9094 | -0.0006 | 788 | 5.290 |
+| `uncertainty_sliding` | 0.7823 | 0.8885 | 0.2855 | **0.0335** | **0.8753** *(Quên thảm họa)* | 788 | 112 |
+| `uncertainty_cumulative` | 0.9712 | 0.9943 | 0.0084 | 0.9117 | -0.0029 | 788 | **5.290** *(Lưu 100%)* |
+| `naive_pseudo` *(Kiểu ADAPT)* | **0.9733** | 0.9941 | 0.0112 | **0.6660** | **0.2428** *(Quên nặng)* | 788 | 2.945 |
+| **`uniguard_acl` (Đề xuất)** | **0.9713** | **0.9934** | **0.0092** | **0.8837** | **0.0251** *(Chống quên tốt)* | **788** | **1.512** *(Nhẹ gấp ~3.5x)* |
+
+![UniGuard-ACL vs Baselines](results/fig4_uniguard_vs_baselines.png)
+
+---
+
+## 📁 Cấu trúc Thư mục Dự án
+
+```text
+MIS/
+├── README.md                              # Tài liệu tổng quan dự án (file này)
+├── TOAN_BO_DU_AN_UNIGUARD_ACL.md          # Tài liệu giải thích chi tiết từng thành phần (Tiếng Việt)
+├── UniGuard_ACL_Thuc_Nghiem.ipynb         # Jupyter Notebook tương tác chạy toàn bộ thực nghiệm & biểu đồ
+├── chay_thu_t14.py                        # Công cụ X-Ray soi mã Unicode, Hex UTF-8 và bit nhị phân URL
+├── requirements.txt                       # Thư viện Python cần thiết
+├── configs/config.yaml                    # Cấu hình seed & tham số audit chuẩn
+├── data/
+│   ├── README.md                          # Data Card & nguồn gốc dữ liệu PhishTank / Tranco / Kaggle
+│   ├── real_temporal_benchmark_8windows.csv
+│   ├── homograph_clean_benchmark.csv
+│   └── splits/                            # Tập chia sẵn window_1..8 và homograph_train/test (0 overlap)
+├── src/
+│   ├── data/                              # Pipeline tải, kiểm toán (audit) & làm sạch dữ liệu
+│   ├── features/                          # unicode_features.py, lexical_features.py, dual_view.py
+│   ├── evaluation/                        # metrics.py (F1, PR-AUC, FPR, Forgetting Rate)
+│   └── models/                            # uniguard_acl.py (UniGuard-ACL + 5 chiến lược đối chứng)
+├── tests/                                 # Bộ Unit Test tự động (9/9 lexical + 20/20 Unicode UTS #39)
+├── reports/                               # Báo cáo kiểm toán rò rỉ dữ liệu & mô tả dữ liệu thực
+├── results/                               # Kết quả CSV & 4 biểu đồ PNG sinh từ thực nghiệm
+└── scripts/                               # Script tải dữ liệu thực tế từ PhishTank & Tranco
+```
+
+---
+
+## 🚀 Hướng dẫn Cài đặt & Chạy Thực nghiệm
+
+### 1. Cài đặt thư viện
+```bash
+git clone https://github.com/bangmanhbac-max/MIS.git
+cd MIS
+pip install -r requirements.txt
+```
+
+### 2. Chạy toàn bộ thực nghiệm qua Jupyter Notebook (Khuyên dùng)
+Mở file [`UniGuard_ACL_Thuc_Nghiem.ipynb`](UniGuard_ACL_Thuc_Nghiem.ipynb) trong **VS Code** hoặc **JupyterLab**, chọn Python kernel và nhấn **Run All** (hoặc `Shift + Enter` từng ô) để tái lập toàn bộ 5 thí nghiệm (H1–H5), sinh lại các bảng CSV và 4 biểu đồ trong `results/`.
+
+### 3. Chạy công cụ X-Ray soi Bit Nhị phân & Khung xương UTS #39
+Kiểm tra trực tiếp một URL bất kỳ ở cấp độ phần cứng (mã Unicode, Hex UTF-8, chuỗi bit nhị phân `0/1` và khung xương chuẩn hóa):
+```bash
+python chay_thu_t14.py "https://www.gооgle.com"
+```
+
+### 4. Chạy bộ Kiểm thử Tự động (Unit Tests)
+```bash
+python -m unittest discover tests -v
+python tests/test_unicode_features.py
+```
+
+---
+
+## 📖 Tài liệu Chi tiết & Tham chiếu Học thuật
+
+- 📘 Đọc giải thích cặn kẽ toàn bộ toán học, thuật toán, từng file code và cẩm nang phản biện tại: **[`TOAN_BO_DU_AN_UNIGUARD_ACL.md`](TOAN_BO_DU_AN_UNIGUARD_ACL.md)**
+- 📊 Đọc chi tiết nguồn dữ liệu và quy trình khử rò rỉ tại: **[`data/README.md`](data/README.md)**
+
+### Các công trình nền tảng & đối chiếu chính
+1. **Unicode Consortium (UTS #39)**: *Unicode Security Mechanisms* — [unicode.org/reports/tr39](https://www.unicode.org/reports/tr39/)
+2. **Gabrilovich & Gontmakher (2002)**: *The Homograph Attack*, Communications of the ACM.
+3. **ADAPT (RAID 2025)**: *A Pseudo-labeling Approach to Combat Concept Drift in Malware Detection* — [`arXiv:2507.08597`](https://arxiv.org/abs/2507.08597)
+4. **CITADEL (2025)**: *A Semi-Supervised Active Learning Framework for Malware Detection Under Continuous Distribution Drift* — [`arXiv:2511.11979`](https://arxiv.org/abs/2511.11979)
+5. **Joshua et al. (2024)**: *Exploring the Efficacy of Federated-Continual Learning Nodes with Attention-Based Classifier for Robust Web Phishing Detection* — [`arXiv:2405.03537`](https://arxiv.org/abs/2405.03537)
+6. **Fernando & Komninos**: *Evaluating and Combating the Impact of Concept Drift on ML-Based Phishing Detection Systems* — [`arXiv:2606.11471`](https://arxiv.org/abs/2606.11471)
