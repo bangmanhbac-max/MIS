@@ -9,7 +9,7 @@ Thư mục `data/` chứa đầy đủ 2 bộ dữ liệu cốt lõi theo đúng
 
 ## BỘ DỮ LIỆU 1: BENCHMARK THEO THỜI GIAN (H1, H2, H3)
 * **Tệp dữ liệu:** `data/real_temporal_benchmark_8windows.csv` (20,042 dòng)
-* **Phân chia theo cửa sổ:** `data/splits/window_1_train.csv` $\rightarrow$ `data/splits/window_8_test.csv`
+* **Phân chia theo cửa sổ:** `data/splits/window_1_train.csv` → `data/splits/window_8_test.csv`
 * **Nguồn gốc:**
   * **Phishing (Nhãn 1):** PhishTank Verified Online Database (`submission_time` thực tế từ 01/2026 đến 08/2026).
   * **Benign (Nhãn 0):** Tranco Top 1M Legitimate Research Domains (song hành theo từng tháng, 0 trùng lặp domain).

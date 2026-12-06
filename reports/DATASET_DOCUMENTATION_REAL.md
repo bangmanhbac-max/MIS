@@ -18,7 +18,7 @@
 | **Số mẫu Phishing (Nhãn 1)** | **10,021 URLs (50.0%)** | 100% URL lừa đảo thực tế đã qua xác thực chuyên gia |
 | **Số mẫu Benign (Nhãn 0)** | **10,021 URLs (50.0%)** | 100% tên miền nghiên cứu sạch từ bảng xếp hạng Tranco |
 | **Khung thời gian (Time Horizon)** | **08 tháng liên tiếp (01/2026 – 08/2026)** | Phản ánh đúng sự biến động và trôi dạt khái niệm (Concept Drift) |
-| **Số cửa sổ thời gian (Windows)** | **8 Cửa sổ (Window 1 đến Window 8)** | Đạt trọn vẹn tiêu chuẩn $\ge 6–8$ cửa sổ của thuyết minh đề tài |
+| **Số cửa sổ thời gian (Windows)** | **8 Cửa sổ (Window 1 đến Window 8)** | Đạt trọn vẹn tiêu chuẩn ≥ 6–8 cửa sổ của thuyết minh đề tài |
 | **Tỷ lệ rò rỉ Domain (Leakage)** | **0 domain trùng lặp** | Đạt chuẩn nghiêm ngặt của thí nghiệm E0 |
 
 ---
@@ -95,7 +95,7 @@ File dữ liệu được thiết kế tối giản, sạch sẽ và chuẩn hó
   * Nạp `window_1_train.csv` để huấn luyện mô hình ban đầu.
   * Lần lượt đánh giá (No Update) trên `window_2_test.csv` đến `window_8_test.csv` để vẽ biểu đồ suy giảm F1 và PR-AUC (Thí nghiệm E1).
 * **Active Learning & UniGuard-ACL (H2, H3, H5):**
-  * Áp dụng giao thức: Ở cửa sổ $W_k$, mô hình chấm điểm → chọn $B\%$ (1%, 5%, 10%) theo chiến lược Random, Uncertainty hoặc UniGuard-ACL → cập nhật mô hình → chuyển sang $W_{k+1}$ (Thí nghiệm E2, E3, E7).
+  * Áp dụng giao thức: Ở cửa sổ `W_k`, mô hình chấm điểm → chọn `B%` (1%, 5%, 10%) theo chiến lược Random, Uncertainty hoặc UniGuard-ACL → cập nhật mô hình → chuyển sang `W_{k+1}` (Thí nghiệm E2, E3, E7).
 * **Dành cho Minh (Homograph & Tái lập mã nguồn):**
   * Nạp cột `url` qua module `src/features/unicode_features.py` để trích xuất đặc trưng Punycode, Mixed-script và UTS #39 Confusables.
   * Kết hợp với bộ dữ liệu kiểm thử Adversarial để hoàn thành báo cáo Chương 6.
