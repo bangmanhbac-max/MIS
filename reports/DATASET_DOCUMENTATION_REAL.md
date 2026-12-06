@@ -4,11 +4,9 @@
 * **Đề tài NCKH:** Nghiên cứu phát hiện URL Phishing dựa trên học máy (Active Learning & Homograph Attack)
 * **Thời gian thực hiện:** 16/11/2026 – 15/03/2027
 * **Đơn vị lưu trữ trong repo:**
-  * File tổng hợp (Master Dataset): `data/processed/real_temporal_benchmark_8windows.csv`
-  * Các file phân chia theo cửa sổ (Splits): `data/splits/window_1_train.csv` $\rightarrow$ `data/splits/window_8_test.csv`
-* **Người thực hiện pipeline ghép dữ liệu:** Minh
-* **Người kiểm tra chéo (Cross-check):** Trang (kiểm tra test rò rỉ & AL schema), Tâm (kiểm tra baseline schema)
-* **Người nghiệm thu:** Phương (Trưởng nhóm) & Thầy Hùng (Mốc M1)
+  * File tổng hợp (Master Dataset): `data/real_temporal_benchmark_8windows.csv`
+  * Các file phân chia theo cửa sổ (Splits): `data/splits/window_1_train.csv` → `data/splits/window_8_test.csv`
+* **Người thực hiện:** Tuấn Minh
 
 ---
 
@@ -91,13 +89,13 @@ File dữ liệu được thiết kế tối giản, sạch sẽ và chuẩn hó
 
 ---
 
-## 6. HƯỚNG DẪN TÍCH HỢP CHO CÁC THÀNH VIÊN TRONG NHÓM
+## 6. HƯỚNG DẪN TÍCH HỢP VÀO PIPELINE THỰC NGHIỆM
 
-* **Dành cho Tâm (Baseline LR/RF & H1):**
+* **Baseline LR/RF/LightGBM & H1 (Concept Drift):**
   * Nạp `window_1_train.csv` để huấn luyện mô hình ban đầu.
-  * Lần lượt đánh giá (No Update) trên `window_2_test.csv` đến `window_8_test.csv` để vẽ biểu đồ suy giảm F1 và PR-AUC (Thí nghiệm E1 - Mốc M2).
-* **Dành cho Trang (Active Learning Framework & H2, H3):**
-  * Áp dụng giao thức: Ở cửa sổ $W_k$, mô hình chấm điểm $\rightarrow$ chọn $B\%$ (1%, 5%, 10%) theo chiến lược Random hoặc Uncertainty (least-confidence) $\rightarrow$ cập nhật mô hình $\rightarrow$ chuyển sang $W_{k+1}$ (Thí nghiệm E2, E3 - Mốc M3).
+  * Lần lượt đánh giá (No Update) trên `window_2_test.csv` đến `window_8_test.csv` để vẽ biểu đồ suy giảm F1 và PR-AUC (Thí nghiệm E1).
+* **Active Learning & UniGuard-ACL (H2, H3, H5):**
+  * Áp dụng giao thức: Ở cửa sổ $W_k$, mô hình chấm điểm → chọn $B\%$ (1%, 5%, 10%) theo chiến lược Random, Uncertainty hoặc UniGuard-ACL → cập nhật mô hình → chuyển sang $W_{k+1}$ (Thí nghiệm E2, E3, E7).
 * **Dành cho Minh (Homograph & Tái lập mã nguồn):**
   * Nạp cột `url` qua module `src/features/unicode_features.py` để trích xuất đặc trưng Punycode, Mixed-script và UTS #39 Confusables.
   * Kết hợp với bộ dữ liệu kiểm thử Adversarial để hoàn thành báo cáo Chương 6.

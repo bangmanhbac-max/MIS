@@ -1,16 +1,12 @@
 # BÁO CÁO AUDIT DỮ LIỆU HOMOGRAPH (NHIỆM VỤ T13)
 * **Đề tài:** NCKH Phishing URL Detection (16/11/2026 – 15/03/2027)
-* **Người thực hiện chính:** Minh
-* **Người phối hợp:** Linh
-* **Người kiểm tra chéo (Cross-check):** Tâm
-* **Người nghiệm thu:** Phương
-* **Hạn nộp sản phẩm:** 22/11/2026 (Cuối Tuần 1)
+* **Người thực hiện:** Tuấn Minh
 * **Mốc nghiệm thu liên quan:** M1 (29/11/2026)
 
 ---
 
 ## 1. TỔNG QUAN TẬP DỮ LIỆU
-* **Tổng số mẫu:** 1,000 mẫu
+* **Tổng số mẫu (bộ Audit ban đầu / bộ đầy đủ sau làm sạch):** 1,000 mẫu audit sơ bộ / 100,000 mẫu ở tệp chuẩn cuối cùng (`data/homograph_clean_benchmark.csv`)
 * **Số trường thông tin (Columns):** 7 cột
 * **Danh sách cột hiện có:** `url, source_domain, label, is_synthetic, edit_dist_to_source, visual_sim_score, generation_method`
 * **Số lượng `source_domain` độc nhất:** 8 domains
@@ -56,4 +52,4 @@
 ## 3. KẾT LUẬN & ĐỀ XUẤT NGHIỆM THU T13
 1. Bộ dữ liệu Homograph đã được audit đầy đủ, nắm rõ bản chất cấu trúc và các rủi ro kỹ thuật.
 2. Đã lập danh sách loại trừ các cột rò rỉ dữ liệu.
-3. Đề nghị Lead **Phương** và người check chéo **Tâm** ký duyệt nghiệm thu nhiệm vụ `T13` cho Tuần 1.
+3. Đã tổng hợp quy trình làm sạch thành tệp chuẩn `data/homograph_clean_benchmark.csv` (100,000 mẫu, chia 70,071 Train / 29,929 Test theo `source_domain` với 0 trùng lặp domain).

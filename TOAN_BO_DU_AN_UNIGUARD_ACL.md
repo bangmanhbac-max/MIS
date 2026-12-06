@@ -6,18 +6,18 @@
 ---
 
 ## MỤC LỤC
-1. [Bức tranh Tổng thể Dự án & Bài toán Nghiên cứu](#1-bức-tranh-tổng-thể-dự-án--bài-toán-nghiên-cứu)
-2. [Sơ đồ Kiến trúc Thư mục Dự án (Đã dọn dẹp gọn gàng)](#2-sơ-đồ-kiến-trúc-thư-mục-dự-án-đã-dọn-dẹp-gọn-gàng)
-3. [Giải thích Chi tiết Nguồn Dữ liệu & Cách chống Rò rỉ](#3-giải-thích-chi-tiết-nguồn-dữ-liệu--cách-chống-rò-rỉ)
-4. [Hệ thống Trích xuất Đặc trưng Đa góc nhìn (`Dual-View`)](#4-hệ-thống-trích-xuất-đặc-trưng-đa-góc-nhìn-dual-view)
-5. [Kiến trúc Mô hình Mới: **UniGuard-ACL**](#5-kiến-trúc-mô-hình-mới-uniguard-acl)
-6. [Hệ thống Giả lập Thực nghiệm (H1 – H5)](#6-hệ-thống-giả-lập-thực-nghiệm-h1--h5)
-7. [Hướng dẫn Tự chạy & Hiểu qua File Jupyter Notebook](#7-hướng-dẫn-tự-chạy--hiểu-qua-file-jupyter-notebook)
+1. [Bức tranh Tổng thể Dự án và Bài toán Nghiên cứu](#1-bức-tranh-tổng-thể-dự-án-và-bài-toán-nghiên-cứu)
+2. [Sơ đồ Kiến trúc Thư mục Dự án](#2-sơ-đồ-kiến-trúc-thư-mục-dự-án)
+3. [Giải thích Chi tiết Nguồn Dữ liệu và Cách chống Rò rỉ](#3-giải-thích-chi-tiết-nguồn-dữ-liệu-và-cách-chống-rò-rỉ)
+4. [Hệ thống Trích xuất Đặc trưng Đa góc nhìn Dual-View](#4-hệ-thống-trích-xuất-đặc-trưng-đa-góc-nhìn-dual-view)
+5. [Kiến trúc Mô hình Mới UniGuard-ACL](#5-kiến-trúc-mô-hình-mới-uniguard-acl)
+6. [Hệ thống Giả lập Thực nghiệm H1 đến H5](#6-hệ-thống-giả-lập-thực-nghiệm-h1-đến-h5)
+7. [Hướng dẫn Tự chạy qua File Jupyter Notebook](#7-hướng-dẫn-tự-chạy-qua-file-jupyter-notebook)
 8. [Cẩm nang Trả lời Phản biện Hội đồng](#8-cẩm-nang-trả-lời-phản-biện-hội-đồng)
 
 ---
 
-## 1. Bức tranh Tổng thể Dự án & Bài toán Nghiên cứu
+## 1. Bức tranh Tổng thể Dự án và Bài toán Nghiên cứu
 
 Trong thực tế an ninh mạng, một hệ thống phát hiện liên kết lừa đảo (**URL-only Phishing Detector**) cần phân loại đường dẫn chỉ trong vài mili-giây dựa vào chính chuỗi URL mà không cần truy cập hay tải mã nguồn HTML của trang web độc hại. 
 
@@ -33,7 +33,7 @@ Dự án này giải quyết **đồng thời 3 bài toán hóc búa nhất** m�
 
 ---
 
-## 2. Sơ đồ Kiến trúc Thư mục Dự án (Đã dọn dẹp gọn gàng)
+## 2. Sơ đồ Kiến trúc Thư mục Dự án
 
 Toàn bộ các file thừa, file dữ liệu giả lập cũ và file nháp đã được dọn dẹp sạch sẽ. Thư mục `M:\CV_phishing\` hiện có cấu trúc tiêu chuẩn như sau:
 
@@ -82,11 +82,11 @@ M:\CV_phishing\
 └── results/                             <-- Thư mục chứa bảng CSV kết quả & biểu đồ xuất ra từ Notebook
 ```
 
-*(Lưu ý quy tắc Repo: Các file code và tài liệu nội bộ này lưu tại máy tính cá nhân của bạn; chỉ dữ liệu sạch trong `data/` và `data/README.md` được đẩy lên GitHub trừ khi bạn yêu cầu thêm).*
+*(Lưu ý quy tắc Repo: Repository chính [`bangmanhbac-max/MIS`](https://github.com/bangmanhbac-max/MIS) chứa đầy đủ mã nguồn, notebook, tài liệu và dữ liệu sạch đã chia; các tệp dữ liệu thô quá lớn ở `data/raw/*.csv` được loại trừ qua `.gitignore`).*
 
 ---
 
-## 3. Giải thích Chi tiết Nguồn Dữ liệu & Cách chống Rò rỉ
+## 3. Giải thích Chi tiết Nguồn Dữ liệu và Cách chống Rò rỉ
 
 Dự án sử dụng kiến trúc **Dual-Benchmark (2 bộ dữ liệu chuyên biệt bổ trợ cho nhau)** với tổng quy mô **120.042 mẫu**:
 
@@ -105,7 +105,7 @@ Dự án sử dụng kiến trúc **Dual-Benchmark (2 bộ dữ liệu chuyên b
 
 ---
 
-## 4. Hệ thống Trích xuất Đặc trưng Đa góc nhìn (`Dual-View`)
+## 4. Hệ thống Trích xuất Đặc trưng Đa góc nhìn Dual-View
 
 Thay vì chỉ nhìn một mặt chuỗi URL như truyền thống, `src/features/dual_view.py` bóc tách mỗi URL thành **3 cụm thông tin**:
 
@@ -113,7 +113,7 @@ Thay vì chỉ nhìn một mặt chuỗi URL như truyền thống, `src/feature
    - **Từ vựng (`lexical_features.py`)**: Độ dài URL/domain/path/query, Shannon Entropy, tỷ lệ chữ số, ký tự đặc biệt, số lượng dấu `.`/`-`/`/`, dấu `@`, `//` trong path, độ sâu subdomain, IPv4, port, tỷ lệ nguyên âm/phụ âm, phụ âm liên tiếp, và đếm từ khóa nhạy cảm (`login`, `verify`, `paypal`...).
    - **Unicode bề mặt (`unicode_features.py`)**: Cờ Punycode (`xn--`), số lượng & tỷ lệ ký tự phi ASCII, ký tự tàng hình Zero-width/BiDi (24 mã), số hệ chữ (`Script Count`), cờ trộn chữ (`Mixed-script`), Script Entropy, nhận diện Cyrillic/Greek/Armenia/Asian.
 2. **Nhánh 2 — Khung xương Chuẩn hóa (`UTS #39 Skeleton View`)**:
-   - Giải mã IDNA Punycode $\rightarrow$ Xóa sạch ký tự tàng hình Zero-width $\rightarrow$ Ánh xạ bảng `UTS39_CONFUSABLE_MAP` quy toàn bộ chữ cái giả mạo về Latinh chuẩn $\rightarrow$ Gộp cụm ký tự ghép (`rn` $\rightarrow$ `m`, `vv` $\rightarrow$ `w`, `cl` $\rightarrow$ `d`).
+   - Giải mã IDNA Punycode $\rightarrow$ Xóa sạch ký tự tàng hình Zero-width $\rightarrow$ Ánh xạ bảng `UTS39_CONFUSABLE_MAP` quy toàn bộ chữ cái giả mạo về Latinh chuẩn $\rightarrow$ Gộp cụm ký tự ghép (`rn` $\rightarrow$ `m`, `vv` $\rightarrow$ `w`, `l1` $\rightarrow$ `ll`, `1l` $\rightarrow$ `ll`).
    - Sau đó tính lại Shannon Entropy, độ dài và **quét lại từ khóa nhạy cảm trên khung xương sạch** (giúp lột mặt nạ các từ khóa bị che giấu như `lоgin` chữ Nga).
 3. **Vector Độ lệch Hai Thế Giới ($\Delta$-Discrepancy & Cờ An ninh $\mathcal{S}(u)$)**:
    - Đo độ lệch Entropy giữa Raw và Skeleton, số từ khóa ẩn được giải mã thêm, độ dài ký tự tàng hình bị cắt bỏ, khoảng cách chỉnh sửa Levenshtein và độ lệch quang học ($1 - \text{Similarity}$).
@@ -121,9 +121,9 @@ Thay vì chỉ nhìn một mặt chuỗi URL như truyền thống, `src/feature
 
 ---
 
-## 5. Kiến trúc Mô hình Mới: **UniGuard-ACL**
+## 5. Kiến trúc Mô hình Mới UniGuard-ACL
 
-Code cốt lõi nằm tại [src/models/uniguard_acl.py](file:///m:/CV_phishing/src/models/uniguard_acl.py) với **4 cơ chế phối hợp khép kín**:
+Code cốt lõi nằm tại [`src/models/uniguard_acl.py`](src/models/uniguard_acl.py) với **4 cơ chế phối hợp khép kín**:
 
 1. **Ưu tiên Bất định + Cứu hộ Mâu thuẫn (*Conflict-Aware Active Learning*)**:
    - Với các URL chưa gán nhãn ở cửa sổ mới $W_t$, mô hình tính điểm ưu tiên:
@@ -134,12 +134,12 @@ Code cốt lõi nằm tại [src/models/uniguard_acl.py](file:///m:/CV_phishing/
    - Chỉ gán nhãn giả `0` khi $P_t(u) \le 0.03$ **VÀ** $\mathcal{S}(u) = 0$ (sạch 100% về Unicode); chỉ gán nhãn giả `1` khi $P_t(u) \ge 0.97$. Các mẫu nhãn giả được gán trọng số học mềm `w = 0.4` (nhãn thật có trọng số `1.0`).
 3. **Bộ nhớ Đệm Phân tầng Bảo toàn Biến cố Hiếm (`StratifiedRareReplayBuffer`)**:
    - Duy trì bộ nhớ đệm cố định ($K_{\max} = 1000$ mẫu) chia làm 2 ngăn: **70% Ngăn Trôi dạt (*Drift Anchor*)** giữ mẫu mới nhất qua từng tháng và **30% Ngăn Miễn dịch (*Rare-Threat*)** khóa chặt các nguyên mẫu đồng hình hiếm gặp để chống *Quên thảm họa*.
-4. **Cập nhật Tiếp nối (*Incremental LightGBM*)**:
-   - Sử dụng `init_model` của LightGBM để trồng thêm cây quyết định sửa sai trên tập hợp `(Mẫu Active mới + Nhãn giả Dual-Gate + Bộ nhớ phân tầng)` thay vì phải đào tạo lại toàn bộ lịch sử từ đầu.
+4. **Cập nhật Tiếp nối Cân bằng Lớp (*Class-Balanced Continual Rehearsal*)**:
+   - Huấn luyện cập nhật LightGBM trên tập hợp tinh gọn `(Mẫu Active mới + Nhãn giả Dual-Gate cân bằng tối đa 200 mẫu/lớp + Bộ nhớ phân tầng 70/30)` thay vì lưu và đào tạo lại toàn bộ lịch sử từ đầu (đồng thời hỗ trợ tham số `init_booster` trong `_fit_model`).
 
 ---
 
-## 6. Hệ thống Giả lập Thực nghiệm (H1 – H5)
+## 6. Hệ thống Giả lập Thực nghiệm H1 đến H5
 
 File Jupyter Notebook chạy tự động toàn bộ **5 thí nghiệm chứng minh** khớp với Đề cương NCKH:
 
@@ -153,16 +153,16 @@ File Jupyter Notebook chạy tự động toàn bộ **5 thí nghiệm chứng m
 
 ---
 
-## 7. Hướng dẫn Tự chạy & Hiểu qua File Jupyter Notebook
+## 7. Hướng dẫn Tự chạy qua File Jupyter Notebook
 
-Bạn chỉ cần mở duy nhất file **[UniGuard_ACL_Thuc_Nghiem.ipynb](file:///m:/CV_phishing/UniGuard_ACL_Thuc_Nghiem.ipynb)** trong **VS Code** (hoặc JupyterLab):
+Bạn chỉ cần mở duy nhất file **[`UniGuard_ACL_Thuc_Nghiem.ipynb`](UniGuard_ACL_Thuc_Nghiem.ipynb)** trong **VS Code** (hoặc JupyterLab):
 
 1. Mở file `UniGuard_ACL_Thuc_Nghiem.ipynb` trong VS Code.
-2. Chọn Kernel Python ở góc trên bên phải là **`Python 3.12` (`C:\Users\ADMIN\AppData\Local\Programs\Python\Python312\python.exe`)**.
+2. Chọn Kernel Python ở góc trên bên phải là **`Python 3.12`**.
 3. Chạy lần lượt từng ô (**Cell**) từ trên xuống dưới bằng phím tắt `Shift + Enter`:
    - Trước mỗi ô code đều có phần **Giải thích tiếng Việt dễ hiểu** (ô Markdown): nó giải thích ô code bên dưới đang làm bước gì, dùng hàm nào và kết quả in ra nói lên điều gì.
    - Các bảng biểu kết quả sẽ tự động lưu thành file `.csv` và biểu đồ `.png` sắc nét trong thư mục `results/` để bạn chép thẳng vào báo cáo Word / Slide thuyết trình!
-4. Ở **Ô cuối cùng (Phần 6)** của Notebook, bạn có thể tự điền bất kỳ đường link nào vào biến `url_can_kiem_tra` và bấm chạy để xem `UniGuard-ACL` bóc tách đặc trưng và phán đoán An toàn / Lừa đảo ngay lập tức.
+4. Ở **Ô cuối cùng (Phần 6)** của Notebook, bạn có thể tự điền bất kỳ đường link nào vào danh sách `urls_thu_nghiem` và bấm chạy để xem `UniGuard-ACL` bóc tách đặc trưng và phán đoán An toàn / Lừa đảo ngay lập tức.
 
 *(Để chạy công cụ X-Ray soi bit nhị phân `01100111` cho riêng một link bất kỳ, bạn vẫn có thể mở Terminal gõ: `python chay_thu_t14.py "https://www.gооgle.com"`).*
 

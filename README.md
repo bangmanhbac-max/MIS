@@ -15,7 +15,7 @@ Trong vận hành an ninh mạng thực tế (**URL-only Phishing Detection** �
 
 1. **Trôi dạt Khái niệm theo Thời gian (*Concept Drift*)**: Kẻ tấn công liên tục thay đổi cấu trúc tên miền và chiến dịch lừa đảo qua từng tháng, khiến các mô hình huấn luyện tĩnh suy giảm hiệu năng rõ rệt.
 2. **Nút thắt Chi phí Gán nhãn (*Labeling Bottleneck*)**: Không thể gán nhãn thủ công 100% lưu lượng URL khổng lồ mỗi ngày. Học chủ động (*Active Learning*) chỉ cho phép hỏi chuyên gia với ngân sách rất nhỏ (ví dụ $B \in \{1\%, 5\%, 10\%\}$), trong khi gán nhãn giả thông thường (*Pseudo-labeling*) lại dễ tự đầu độc (*Confirmation Bias*) khi phân phối dữ liệu thay đổi.
-3. **Tấn công Đồng hình & "Quên Biến cố Hiếm" (*IDN Homographs & Rare-Threat Amnesia*)**: Hacker sử dụng ký tự tiếng Nga (`о` Cyrillic), Hy Lạp (`ο`), Armenia (`հ`), mã Punycode (`xn--`), hoặc ký tự tàng hình Zero-width (`\u200B`) để giả mạo thương hiệu. Ngoài đời thực, dạng tấn công này chiếm tỷ lệ rất nhỏ ($< 0.1\%$), khiến các bộ lọc truyền thống bị "mù" và các mô hình cập nhật liên tục kiểu cửa sổ trượt (*Sliding Window*) nhanh chóng **quên sạch cách phát hiện tấn công đồng hình (*Catastrophic Forgetting*)**.
+3. **Tấn công Đồng hình & "Quên Biến cố Hiếm" (*IDN Homographs & Rare-Threat Amnesia*)**: Hacker sử dụng ký tự tiếng Nga (`о` Cyrillic), Hy Lạp (`ο`), Armenia (`հ`), mã Punycode (`xn--`), hoặc ký tự tàng hình Zero-width (`\u200B`) để giả mạo thương hiệu. Ngoài đời thực, dạng tấn công này chiếm tỷ lệ rất nhỏ (< 0.1%), khiến các bộ lọc truyền thống bị "mù" và các mô hình cập nhật liên tục kiểu cửa sổ trượt (*Sliding Window*) nhanh chóng **quên sạch cách phát hiện tấn công đồng hình (*Catastrophic Forgetting*)**.
 
 **UniGuard-ACL** được thiết kế để giải quyết trọn vẹn cả 3 lỗ hổng trên trong một vòng lặp khép kín chạy mượt hoàn toàn trên CPU.
 
@@ -65,9 +65,9 @@ Trong vận hành an ninh mạng thực tế (**URL-only Phishing Detection** �
 ```
 
 ### 4 Đóng góp Kỹ thuật Cốt lõi
-1. **Biểu diễn Kép 53 đặc trưng ([`src/features/dual_view.py`](src/features/dual_view.py))**: Song song hóa góc nhìn bề mặt (`Raw`) và khung xương chuẩn hóa **Unicode UTS #39** (`Skeleton`), tính toán vector độ lệch $\Delta$ giúp lột mặt nạ các từ khóa nhạy cảm bị che giấu (`lоgin` $\rightarrow$ `login`) và độ sai lệch quang học mà không cần biết trước thương hiệu gốc.
-2. **Gán nhãn giả Cổng Kép (*Disagreement-Aware Dual-Gate Pseudo-Labeling*)**: Chặn triệt để *Confirmation Bias* — chỉ cho phép gán nhãn giả `Benign` khi cả xác suất AI lẫn Cổng An ninh $\mathcal{S}(u)$ đều sạch tuyệt đối; tự động ưu tiên đưa các ca mâu thuẫn sang **Active Learning**.
-3. **Bộ nhớ Ký ức Phân tầng 70/30 ([`src/models/uniguard_acl.py`](src/models/uniguard_acl.py))**: Kết hợp *Reservoir* thích nghi *Drift* (70%) và ngăn bảo toàn biến cố hiếm cân bằng lớp (30%) với kích thước cố định nhỏ gọn ($K_{\max} = 1000$), giữ cho mô hình thích nghi cái mới mà không quên mối đe dọa đồng hình cũ.
+1. **Biểu diễn Kép 53 đặc trưng ([`src/features/dual_view.py`](src/features/dual_view.py))**: Song song hóa góc nhìn bề mặt (`Raw`) và khung xương chuẩn hóa **Unicode UTS #39** (`Skeleton`), tính toán vector độ lệch `Delta` giúp lột mặt nạ các từ khóa nhạy cảm bị che giấu (`lоgin` → `login`) và độ sai lệch quang học mà không cần biết trước thương hiệu gốc.
+2. **Gán nhãn giả Cổng Kép (*Disagreement-Aware Dual-Gate Pseudo-Labeling*)**: Chặn triệt để *Confirmation Bias* — chỉ cho phép gán nhãn giả `Benign` khi cả xác suất AI lẫn Cổng An ninh `S(u)` đều sạch tuyệt đối; tự động ưu tiên đưa các ca mâu thuẫn sang **Active Learning**.
+3. **Bộ nhớ Ký ức Phân tầng 70/30 ([`src/models/uniguard_acl.py`](src/models/uniguard_acl.py))**: Kết hợp *Reservoir* thích nghi *Drift* (70%) và ngăn bảo toàn biến cố hiếm cân bằng lớp (30%) với kích thước cố định nhỏ gọn (`K_max = 1000`), giữ cho mô hình thích nghi cái mới mà không quên mối đe dọa đồng hình cũ.
 4. **Quy trình Kiểm toán Không Rò Rỉ Dữ liệu**: Loại bỏ triệt để 3 cột rò rỉ nhãn trong tập Kaggle gốc (`edit_dist_to_source`, `visual_sim_score`, `generation_method`) và áp dụng **Group-based Split** trên `source_domain` với **0 trùng lặp thương hiệu** giữa Train và Test.
 
 ---
@@ -81,9 +81,9 @@ Trong vận hành an ninh mạng thực tế (**URL-only Phishing Detection** �
 ![Tổng quan Dữ liệu](results/fig1_dataset_overview.png)
 
 ### 2. Thí nghiệm H1: Suy giảm Hiệu năng theo Thời gian (*Concept Drift - No Update*)
-Khi huấn luyện mô hình tại `Window 1` và đóng băng không cập nhật qua `Window 2` $\rightarrow$ `Window 8`:
+Khi huấn luyện mô hình tại `Window 1` và đóng băng không cập nhật qua `Window 2` → `Window 8`:
 
-| Mô hình (Huấn luyện W1) | W2 F1 | W4 F1 | W6 F1 | W8 F1 | Mức suy giảm (W2 $\rightarrow$ W8) |
+| Mô hình (Huấn luyện W1) | W2 F1 | W4 F1 | W6 F1 | W8 F1 | Mức suy giảm (W2 → W8) |
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | **Logistic Regression** | 0.9958 | 0.9488 | 0.9462 | **0.9153** | -8.05% |
 | **Random Forest** | 0.9962 | 0.9545 | 0.9461 | **0.9140** | -8.22% |
@@ -104,8 +104,8 @@ Kiểm thử trên `data/splits/homograph_test.csv` (*Zero Domain Overlap*):
 
 ![Phân tích theo Attack Type](results/fig3_h4_per_attack_type.png)
 
-### 4. Thí nghiệm H2, H3 & Đột phá H5: Đối đầu qua 8 Tháng (Ngân sách Nhãn $B = 5\%$)
-Mốc F1 trên tập Homograph tại Tháng 1 trước khi chạy dòng 8 tháng là **0.9088**. Sau khi chạy qua `W2` $\rightarrow$ `W8`:
+### 4. Thí nghiệm H2, H3 & Đột phá H5: Đối đầu qua 8 Tháng (Ngân sách Nhãn `B = 5%`)
+Mốc F1 trên tập Homograph tại Tháng 1 trước khi chạy dòng 8 tháng là **0.9088**. Sau khi chạy qua `W2` → `W8`:
 
 | Chiến lược cập nhật | Avg F1 (W2–W8) | Avg PR-AUC | Avg FPR | F1 Homograph sau W8 | Tỷ lệ Quên (*Forgetting Rate*) | Nhãn thật AL | Pool TB |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
