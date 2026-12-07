@@ -97,6 +97,11 @@ class TestLexicalFeatures(unittest.TestCase):
         none_feats = extract_lexical_features(None)
         self.assertEqual(none_feats["url_length"], 0)
 
+        schemeless_slash = extract_lexical_features("github.com/")
+        self.assertFalse(schemeless_slash["has_port"])
+        schemeless_port = extract_lexical_features("github.com:8443/login")
+        self.assertTrue(schemeless_port["has_port"])
+
     def test_combined_features(self):
         # URL tấn công Cyrillic đồng hình có mã Punycode
         url = "http://xn--gogle-pqa.com/login"

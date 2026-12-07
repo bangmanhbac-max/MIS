@@ -303,8 +303,9 @@ def render_scanner_tab() -> None:
         st.error(res["error"])
         return
 
-    feats = extract_dual_view_features(active_url)
-    ascii_feats = extract_ascii_visual_features(active_url)
+    model_url = api_server._canonicalize_for_model(active_url)
+    feats = extract_dual_view_features(model_url)
+    ascii_feats = extract_ascii_visual_features(model_url)
 
     verdict = res["verdict"]
     if verdict == "PHISHING":

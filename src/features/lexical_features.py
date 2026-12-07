@@ -172,7 +172,8 @@ def extract_lexical_features(url: str) -> Dict[str, Any]:
     # 4. Cấu trúc mạng & tên miền
     subdomain_depth = compute_subdomain_depth(domain)
     is_ip = is_ip_address(domain)
-    has_port = bool(re.search(r":[0-9]+", raw_url.split("/")[2] if "/" in raw_url else raw_url))
+    netloc_part = raw_url.split("://", 1)[-1].split("/")[0].split("?")[0]
+    has_port = bool(re.search(r":[0-9]+", netloc_part))
 
     # 5. Phân tích ngữ âm trên tên miền
     vowel_ratio = compute_vowel_consonant_ratio(domain)
