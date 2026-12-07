@@ -8,7 +8,8 @@ from src.features.unicode_features import UTS39_CONFUSABLE_MAP, compute_uts39_sk
 from src.features.visual_ascii import (
     compute_optical_pixel_similarity,
     detect_protected_brand_spoof,
-    extract_ascii_visual_features
+    extract_ascii_visual_features,
+    is_verified_protected_domain
 )
 
 
@@ -56,6 +57,17 @@ class TestThreeTierHomographDefense(unittest.TestCase):
 
         sim_identical = compute_optical_pixel_similarity("google", "google")
         self.assertEqual(sim_identical, 1.0)
+
+    def test_edit1_optical_typosquat_and_verified_brand(self):
+        res_githuh = detect_protected_brand_spoof("https://githuh.com/")
+        self.assertTrue(res_githuh["is_brand_spoof"])
+        self.assertEqual(res_githuh["spoofed_brand"], "github.com")
+        self.assertGreater(res_githuh["optical_pixel_similarity"], 0.80)
+
+        self.assertEqual(is_verified_protected_domain("https://github.com/login"), "github.com")
+        self.assertIsNone(is_verified_protected_domain("https://githuh.com/"))
+        self.assertIsNone(is_verified_protected_domain("https://paypaI.com/login"))
+        self.assertIsNone(is_verified_protected_domain("https://www.g\u043e\u043egle.com/signin"))
 
 
 if __name__ == "__main__":

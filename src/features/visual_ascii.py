@@ -1,7 +1,8 @@
 import json
 import os
 import re
-from typing import Any, Dict, List, Optional, Tuple
+from collections import defaultdict
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 import cv2
 import numpy as np
@@ -53,19 +54,46 @@ def _load_trigram_scorer() -> Tuple[float, Dict[str, float]]:
     return -5.0, {}
 
 
-def _load_protected_brands() -> Tuple[Dict[str, str], Dict[str, str]]:
+VISUAL_CONFUSION_GROUPS: List[Set[str]] = [
+    {"b", "h", "d"},
+    {"d", "q", "p"},
+    {"i", "l", "j", "1"},
+    {"o", "0", "q", "a"},
+    {"c", "e"},
+    {"u", "v"},
+    {"m", "n"}
+]
+
+MULTI_TENANT_HOSTING_DOMAINS: Set[str] = {
+    "github.io", "gitlab.io", "blogspot.com", "wordpress.com", "wixsite.com",
+    "weebly.com", "netlify.app", "vercel.app", "pages.dev", "herokuapp.com",
+    "firebaseapp.com", "web.app", "amazonaws.com", "azurewebsites.net"
+}
+
+
+def _are_visual_lookalikes(ch_a: str, ch_b: str) -> bool:
+    a, b = ch_a.lower(), ch_b.lower()
+    if a == b:
+        return True
+    return any(a in grp and b in grp for grp in VISUAL_CONFUSION_GROUPS)
+
+
+def _load_protected_brands() -> Tuple[Dict[str, str], Dict[str, str], Set[str], Dict[str, List[Tuple[str, str]]]]:
     """
     Nạp danh sách thương hiệu được bảo vệ và tạo bảng tra cứu O(1) theo cả
-    tên miền chuẩn lẫn khung xương thị giác ASCII.
+    tên miền chuẩn, khung xương thị giác ASCII và chỉ mục typosquatting Edit-1.
     """
     exact_brands: Dict[str, str] = {}
     folded_brands: Dict[str, str] = {}
+    exact_domains: Set[str] = set()
+    sub_index: Dict[str, List[Tuple[str, str]]] = defaultdict(list)
     if os.path.exists(BRANDS_PATH):
         with open(BRANDS_PATH, "r", encoding="utf-8") as f:
             for line in f:
                 dom = line.strip().lower()
                 if not dom or "." not in dom:
                     continue
+                exact_domains.add(dom)
                 sld = dom.split(".")[0]
                 if len(sld) >= 4:
                     if sld not in exact_brands:
@@ -73,11 +101,15 @@ def _load_protected_brands() -> Tuple[Dict[str, str], Dict[str, str]]:
                     folded_sld = fold_ascii_visual(sld)
                     if folded_sld not in folded_brands:
                         folded_brands[folded_sld] = dom
-    return exact_brands, folded_brands
+                if len(sld) >= 5:
+                    for idx in range(len(sld)):
+                        mask = sld[:idx] + "*" + sld[idx + 1:]
+                        sub_index[mask].append((sld, dom))
+    return exact_brands, folded_brands, exact_domains, dict(sub_index)
 
 
 DEFAULT_LOGP, TRIGRAM_LOGP = _load_trigram_scorer()
-EXACT_BRANDS_SLD, FOLDED_BRANDS_SLD = _load_protected_brands()
+EXACT_BRANDS_SLD, FOLDED_BRANDS_SLD, PROTECTED_EXACT_DOMAINS, BRAND_SUB_INDEX = _load_protected_brands()
 
 
 def _load_system_font(size: int = 22) -> ImageFont.ImageFont:
@@ -278,6 +310,90 @@ def compute_optical_pixel_similarity(text_a: str, text_b: str) -> float:
     return round(blended, 4)
 
 
+def _find_edit1_optical_brand(sld_uts: str, domain_raw: str) -> Tuple[Optional[str], float]:
+    """
+    Phát hiện giả mạo typosquatting sai khác 1 ký tự (ví dụ githuh.com vs github.com)
+    kết hợp kiểm chứng độ tương đồng điểm ảnh OpenCV để loại trừ trùng lặp ngẫu nhiên.
+    """
+    if len(sld_uts) < 5 or sld_uts in EXACT_BRANDS_SLD:
+        return None, 0.0
+
+    tld_raw = domain_raw.split(".", 1)[1] if "." in domain_raw else ""
+    best_brand: Optional[str] = None
+    best_sim = 0.0
+    seen_cands: Set[str] = set()
+
+    for idx in range(len(sld_uts)):
+        mask = sld_uts[:idx] + "*" + sld_uts[idx + 1:]
+        for cand_sld, cand_dom in BRAND_SUB_INDEX.get(mask, []):
+            if cand_dom in seen_cands or cand_sld == sld_uts:
+                continue
+            seen_cands.add(cand_dom)
+            if len(cand_sld) != len(sld_uts):
+                continue
+
+            diff_positions = [i for i in range(len(sld_uts)) if sld_uts[i] != cand_sld[i]]
+            if len(diff_positions) != 1:
+                continue
+
+            pos = diff_positions[0]
+            lookalike = _are_visual_lookalikes(sld_uts[pos], cand_sld[pos])
+            cand_tld = cand_dom.split(".", 1)[1] if "." in cand_dom else ""
+            same_tld = bool(tld_raw and cand_tld and tld_raw == cand_tld)
+            if not lookalike and not same_tld:
+                continue
+
+            sim = compute_optical_pixel_similarity(sld_uts, cand_sld)
+            req_thresh = 0.80 if lookalike else 0.90
+            if sim >= req_thresh and sim > best_sim:
+                best_sim = sim
+                best_brand = cand_dom
+
+    return best_brand, best_sim
+
+
+def is_verified_protected_domain(url: str) -> Optional[str]:
+    """
+    Xác minh tên miền gốc có nằm chính xác trong danh sách thương hiệu bảo vệ
+    (không chứa ký tự trộn Unicode, không giả mạo I->l, không @ hay IP) hay không.
+    """
+    if not isinstance(url, str) or not url.strip():
+        return None
+    raw_trimmed = url.strip()
+    after_scheme = raw_trimmed.split("://", 1)[-1]
+    raw_netloc = after_scheme.split("/")[0].split("?")[0].split("#")[0]
+    if "@" in raw_netloc or ":" in raw_netloc:
+        return None
+
+    host_clean = "".join(c for c in raw_netloc if c not in ZERO_WIDTH_CHARS)
+    if any(ord(c) > 127 for c in host_clean) or len(host_clean) != len(raw_netloc):
+        return None
+    if re.search(r"(?<=[a-z])I(?=[a-z]|$)", host_clean):
+        return None
+
+    host_lower = host_clean.lower()
+    if "xn--" in host_lower:
+        return None
+
+    rest_path = after_scheme[len(raw_netloc):]
+    if "@" in rest_path or "http://" in rest_path.lower() or "https://" in rest_path.lower():
+        return None
+
+    if host_lower in PROTECTED_EXACT_DOMAINS:
+        return host_lower
+    if host_lower.startswith("www.") and host_lower[4:] in PROTECTED_EXACT_DOMAINS:
+        return host_lower[4:]
+
+    for brand_dom in PROTECTED_EXACT_DOMAINS:
+        if brand_dom in MULTI_TENANT_HOSTING_DOMAINS:
+            continue
+        if host_lower.endswith("." + brand_dom):
+            sub_part = host_lower[: -(len(brand_dom) + 1)]
+            if sub_part in ("login", "accounts", "account", "auth", "signin", "mail", "m", "en", "vi", "portal"):
+                return brand_dom
+    return None
+
+
 def detect_protected_brand_spoof(url: str) -> Dict[str, Any]:
     """
     Tầng 2 + Tầng 3 thực chiến (dùng cho Extension & API):
@@ -305,6 +421,7 @@ def detect_protected_brand_spoof(url: str) -> Dict[str, Any]:
 
     matched_brand: Optional[str] = None
     spoof_channel: Optional[str] = None
+    precomputed_sim: Optional[float] = None
 
     if sld_uts in EXACT_BRANDS_SLD and domain_raw != EXACT_BRANDS_SLD[sld_uts] and not domain_raw.endswith("." + EXACT_BRANDS_SLD[sld_uts]):
         if sld_raw != sld_uts or len(no_zw) != len(domain_raw):
@@ -325,9 +442,16 @@ def detect_protected_brand_spoof(url: str) -> Dict[str, Any]:
                 matched_brand = cand
                 spoof_channel = "ASCII Visual Folding"
 
+    if matched_brand is None and sld_raw == sld_uts and len(no_zw) == len(domain_raw):
+        edit1_brand, edit1_sim = _find_edit1_optical_brand(sld_uts, domain_raw)
+        if edit1_brand is not None:
+            matched_brand = edit1_brand
+            spoof_channel = "OpenCV Optical Typosquat (Edit-1)"
+            precomputed_sim = edit1_sim
+
     if matched_brand:
         vis_input = raw_sld_case if spoof_channel == "ASCII Uppercase I->l Spoof" else sld_raw
-        pixel_sim = compute_optical_pixel_similarity(vis_input, matched_brand.split(".")[0])
+        pixel_sim = precomputed_sim if precomputed_sim is not None else compute_optical_pixel_similarity(vis_input, matched_brand.split(".")[0])
         return {
             "is_brand_spoof": True,
             "spoofed_brand": matched_brand,

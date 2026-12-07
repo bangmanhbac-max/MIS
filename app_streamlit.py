@@ -32,8 +32,8 @@ PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 RESULTS_DIR = os.path.join(PROJECT_ROOT, "results")
 
 PRESET_URLS: List[Dict[str, str]] = [
+    {"label": "An toàn: github.com/login", "url": "https://github.com/login", "tag": "SAFE"},
     {"label": "An toàn: isvnu.edu.vn", "url": "https://isvnu.edu.vn/", "tag": "SAFE"},
-    {"label": "An toàn: vietcombank.com.vn", "url": "https://vietcombank.com.vn/", "tag": "SAFE"},
     {"label": "An toàn: cloud.com", "url": "https://cloud.com/", "tag": "SAFE"},
     {"label": "T1 Nga: іѕvnu.edu.vn", "url": "https://www.іѕvnu.edu.vn/", "tag": "UNICODE"},
     {"label": "T1 Nga: gооgle.com", "url": "https://www.gооgle.com/signin", "tag": "UNICODE"},
@@ -44,6 +44,7 @@ PRESET_URLS: List[Dict[str, str]] = [
     {"label": "T2+3 ASCII: paypaI.com (I hoa)", "url": "https://paypaI.com/login", "tag": "ASCII"},
     {"label": "T2+3 ASCII: g00gle.com (số 0)", "url": "https://g00gle.com/signin", "tag": "ASCII"},
     {"label": "T2+3 ASCII: rnicrosoft.com", "url": "https://rnicrosoft.com/verify", "tag": "ASCII"},
+    {"label": "T3 OpenCV Typosquat: githuh", "url": "https://githuh.com/", "tag": "ASCII"},
     {"label": "Cú pháp @ IP Phishing", "url": "http://paypal.com@192.168.1.45/login/verify", "tag": "PHISH"}
 ]
 
@@ -367,7 +368,12 @@ def render_scanner_tab() -> None:
         )
     with m3:
         pix_pct = res["optical_pixel_similarity"] * 100.0
-        brand_note = f"Khớp: {res['spoofed_brand']}" if res["is_brand_spoof"] else "Chưa khớp thương hiệu giả"
+        if res["is_brand_spoof"]:
+            brand_note = f"Giả mạo: {res['spoofed_brand']}"
+        elif res.get("verified_brand"):
+            brand_note = f"Chính chủ xác minh: {res['verified_brand']}"
+        else:
+            brand_note = "Chưa khớp thương hiệu giả"
         st.markdown(
             f"""
             <div class="tele-card">

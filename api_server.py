@@ -20,7 +20,10 @@ from src.features.unicode_features import (
     extract_domain,
     get_character_script
 )
-from src.features.visual_ascii import detect_protected_brand_spoof
+from src.features.visual_ascii import (
+    detect_protected_brand_spoof,
+    is_verified_protected_domain
+)
 
 MODEL_PATH = os.path.join(os.path.dirname(__file__), "results", "uniguard_acl_model.joblib")
 HOST = "127.0.0.1"
@@ -44,6 +47,16 @@ THRESHOLD: float = float(MODEL_BUNDLE.get("threshold", 0.5))
 MODEL_VERSION: str = str(MODEL_BUNDLE.get("version", "UniGuard-ACL-v2.0-3Tier"))
 
 
+def _canonicalize_for_model(url: str) -> str:
+    trimmed = url.strip()
+    if "://" not in trimmed:
+        trimmed = "https://" + trimmed
+    scheme, rest = trimmed.split("://", 1)
+    if "/" not in rest and "?" not in rest and "#" not in rest:
+        return f"{scheme}://{rest}/"
+    return trimmed
+
+
 def inspect_url_with_uniguard(url: str) -> Dict[str, Any]:
     """Chạy suy luận 3 tầng (Full 6,700+ Unicode UTS #39 + ASCII Folding + OpenCV Optical) cho URL."""
     t_start = time.perf_counter()
@@ -52,7 +65,8 @@ def inspect_url_with_uniguard(url: str) -> Dict[str, Any]:
         return {"error": "URL khong hop le"}
 
     clean_url = url.strip()
-    feats = extract_dual_view_features(clean_url)
+    model_url = _canonicalize_for_model(clean_url)
+    feats = extract_dual_view_features(model_url)
     row_df = pd.DataFrame([feats])[FEATURE_COLUMNS]
     prob = float(LEARNER.predict_proba(row_df)[0])
     gate = int(feats["unicode_anomaly_gate"])
@@ -73,6 +87,21 @@ def inspect_url_with_uniguard(url: str) -> Dict[str, Any]:
     brand_info = detect_protected_brand_spoof(clean_url)
     is_brand_spoof = bool(brand_info.get("is_brand_spoof", False))
     pixel_sim = float(brand_info.get("optical_pixel_similarity", 0.0))
+
+    verified_brand = is_verified_protected_domain(clean_url)
+    is_clean_verified = (
+        verified_brand is not None
+        and gate == 0
+        and not is_brand_spoof
+        and feats["raw_has_at_symbol"] == 0
+        and feats["raw_is_ip_address"] == 0
+        and feats["ascii_upper_I_in_lower"] == 0
+        and feats["ascii_leet_sandwiched"] == 0
+    )
+    if is_clean_verified:
+        root_feats = extract_dual_view_features(f"https://{domain_raw}/")
+        root_df = pd.DataFrame([root_feats])[FEATURE_COLUMNS]
+        prob = min(prob, float(LEARNER.predict_proba(root_df)[0]))
 
     xray_chars = []
     scan_target = decoded_for_skel if decoded_for_skel != no_zw_domain else domain_raw
@@ -148,6 +177,7 @@ def inspect_url_with_uniguard(url: str) -> Dict[str, Any]:
         "unicode_gate": gate,
         "is_brand_spoof": is_brand_spoof,
         "spoofed_brand": brand_info.get("spoofed_brand"),
+        "verified_brand": verified_brand if is_clean_verified else None,
         "optical_pixel_similarity": pixel_sim,
         "optical_discrepancy": round(float(feats["delta_optical_discrepancy"]), 4),
         "entropy_raw": round(float(feats["raw_char_entropy"]), 3),
