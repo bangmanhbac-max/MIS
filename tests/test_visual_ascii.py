@@ -69,6 +69,24 @@ class TestThreeTierHomographDefense(unittest.TestCase):
         self.assertIsNone(is_verified_protected_domain("https://paypaI.com/login"))
         self.assertIsNone(is_verified_protected_domain("https://www.g\u043e\u043egle.com/signin"))
 
+    def test_api_inference_debiased_and_explainable(self):
+        import api_server
+        r_news = api_server.inspect_url_with_uniguard("https://dantri.com.vn/giao-duc")
+        self.assertEqual(r_news["verdict"], "SAFE")
+        self.assertEqual(r_news["anomalies"], [])
+
+        r_web2 = api_server.inspect_url_with_uniguard("https://web2go.com/")
+        self.assertEqual(r_web2["verdict"], "SAFE")
+        self.assertEqual(r_web2["anomalies"], [])
+
+        r_leet = api_server.inspect_url_with_uniguard("https://c0rkpr0tect.ru/")
+        self.assertEqual(r_leet["verdict"], "PHISHING")
+        self.assertTrue(len(r_leet["anomalies"]) >= 1)
+
+        r_phish = api_server.inspect_url_with_uniguard("https://update-bank-verify-2026.xyz/login.php")
+        self.assertEqual(r_phish["verdict"], "PHISHING")
+        self.assertTrue(any("AI [LightGBM]" in a for a in r_phish["anomalies"]))
+
 
 if __name__ == "__main__":
     unittest.main()
