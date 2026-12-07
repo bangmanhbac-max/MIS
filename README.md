@@ -172,7 +172,9 @@ MIS/
 ├── TOAN_BO_DU_AN_UNIGUARD_ACL.md          # Tài liệu giải thích chi tiết từng thành phần (Tiếng Việt)
 ├── UniGuard_ACL_Thuc_Nghiem.ipynb         # Jupyter Notebook tương tác chạy toàn bộ thực nghiệm & biểu đồ
 ├── api_server.py                          # Server API v2.0 (nạp .joblib + OpenCV Pixel Matching)
+├── app_streamlit.py                       # Web Demo tương tác Streamlit (Quét URL, X-Ray, OpenCV, Biểu đồ H1-H5)
 ├── chay_extension_server.bat              # File bật nhanh AI Extension Server bằng 1 click trên Windows
+├── chay_streamlit_demo.bat                # File bật nhanh Web Demo Streamlit bằng 1 click trên Windows
 ├── chay_thu_t14.py                        # Công cụ X-Ray soi mã Unicode, Hex UTF-8 và bit nhị phân URL
 ├── requirements.txt                       # Thư viện Python cần thiết (incl. Pillow, OpenCV)
 ├── configs/                               # Cấu hình & Tri thức Phòng thủ 3 Tầng
@@ -219,7 +221,13 @@ Kiểm tra trực tiếp một URL bất kỳ ở cấp độ phần cứng (mã
 python chay_thu_t14.py "https://www.gооgle.com"
 ```
 
-### 4. Chạy bộ Kiểm thử Tự động (Unit Tests)
+### 4. Chạy Web Demo Tương tác bằng Streamlit
+Khởi chạy giao diện Web Demo trực quan (Quét URL thời gian thực, X-Ray Unicode, so sánh ảnh OpenCV, quét hàng loạt CSV và biểu đồ H1–H5) bằng cách bấm đúp `chay_streamlit_demo.bat` hoặc chạy:
+```bash
+streamlit run app_streamlit.py
+```
+
+### 5. Chạy bộ Kiểm thử Tự động (Unit Tests)
 ```bash
 python -m unittest discover tests -v
 python tests/test_unicode_features.py

@@ -74,7 +74,9 @@ M:\CV_phishing\
 ├── TOAN_BO_DU_AN_UNIGUARD_ACL.md       <-- [Tài liệu này] Giải thích toàn bộ dự án từ A-Z
 ├── UniGuard_ACL_Thuc_Nghiem.ipynb       <-- [Jupyter Notebook] Mở lên bấm Run từng ô để học & chạy thực nghiệm
 ├── api_server.py                        <-- Server API v2.0 nạp .joblib + OpenCV Pixel Similarity phục vụ Extension
+├── app_streamlit.py                     <-- Web Demo tương tác Streamlit (Quét 3 tầng, OpenCV, Quét CSV & Biểu đồ H1-H5)
 ├── chay_extension_server.bat            <-- Nút bật nhanh AI Extension Server (Windows)
+├── chay_streamlit_demo.bat              <-- Nút bật nhanh Web Demo Streamlit (Windows)
 ├── chay_thu_t14.py                      <-- Công cụ X-Ray soi mã Unicode, Hex UTF-8 và Bit nhị phân từng ký tự
 ├── requirements.txt                     <-- Danh sách thư viện Python cần thiết (LightGBM, Pillow, OpenCV...)
 │
@@ -219,6 +221,10 @@ Bạn chỉ cần mở file **[`UniGuard_ACL_Thuc_Nghiem.ipynb`](UniGuard_ACL_Th
 1. Bật server API cục bộ bằng cách bấm đúp file `chay_extension_server.bat` (hoặc chạy `C:\Users\ADMIN\AppData\Local\Programs\Python\Python312\python.exe api_server.py`).
 2. Mở `chrome://extensions/` (hoặc `edge://extensions/`), bật **Developer mode** → bấm **Load unpacked** → chọn thư mục `extension/`.
 3. Bấm vào biểu tượng khiên **UniGuard-ACL** để xem AI quét tự động tab đang mở, xem điểm **OpenCV Pixel Similarity** hoặc thử nghiệm ngay **12 mẫu link** có sẵn (bao gồm `isvnu.edu.vn`, `іѕvnu.edu.vn` chữ Nga, `𝐚𝐩𝐩𝐥𝐞.com` Toán học, `paypaI.com`, `g00gle.com`, `rnicrosoft.com`, Zero-width...).
+
+### 7.3. Chạy Web Demo Tương tác bằng Streamlit
+1. Bấm đúp file `chay_streamlit_demo.bat` (hoặc chạy `C:\Users\ADMIN\AppData\Local\Programs\Python\Python312\python.exe -m streamlit run app_streamlit.py`).
+2. Trình duyệt tự mở tại `http://localhost:8501` với 4 tab trực quan: Quét URL & X-Ray 3 tầng (kèm hình ảnh đối chiếu điểm ảnh OpenCV), Quét hàng loạt file CSV, Khám phá biểu đồ thực nghiệm H1–H5 và Sơ đồ kiến trúc phản biện.
 
 *(Để chạy công cụ X-Ray soi bit nhị phân `01100111` cho riêng một link bất kỳ, bạn vẫn có thể mở Terminal gõ: `python chay_thu_t14.py "https://www.gооgle.com"`).*
 
