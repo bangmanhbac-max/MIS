@@ -15,6 +15,7 @@ from src.features.unicode_features import (
     compute_multi_char_homoglyphs,
     ZERO_WIDTH_CHARS
 )
+from src.features.visual_ascii import extract_ascii_visual_features
 
 
 def clean_invisible_chars(text: str) -> str:
@@ -83,6 +84,10 @@ def extract_dual_view_features(url: str) -> Dict[str, Any]:
     combined["delta_optical_discrepancy"] = float(optical_discrepancy)
     combined["delta_multi_char_count"] = float(multi_count)
     combined["unicode_anomaly_gate"] = float(unicode_anomaly_flag)
+
+    ascii_vis = extract_ascii_visual_features(url)
+    for k, v in ascii_vis.items():
+        combined[k] = float(v)
 
     return combined
 

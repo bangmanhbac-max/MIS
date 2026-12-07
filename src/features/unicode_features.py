@@ -1,3 +1,4 @@
+import os
 import re
 import math
 import unicodedata
@@ -9,7 +10,7 @@ try:
 except ImportError:
     idna = None
 
-UTS39_CONFUSABLE_MAP: Dict[str, str] = {
+BASE_UTS39_CONFUSABLE_MAP: Dict[str, str] = {
     '\u0430': 'a',
     '\u0431': 'b',
     '\u0432': 'v',
@@ -226,6 +227,46 @@ UTS39_CONFUSABLE_MAP: Dict[str, str] = {
     '\uff3a': 'Z'
 }
 
+
+def load_full_uts39_confusables() -> Dict[str, str]:
+    """
+    Nạp trọn bộ bảng chuẩn quốc tế confusables.txt (~6,700+ quy tắc của Unicode Consortium)
+    kết hợp với bảng ánh xạ nền tảng, phủ kín toàn bộ hệ chữ trên thế giới.
+    """
+    merged: Dict[str, str] = {}
+    project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+    conf_path = os.path.join(project_root, "configs", "confusables.txt")
+
+    if os.path.exists(conf_path):
+        with open(conf_path, "r", encoding="utf-8-sig", errors="ignore") as f:
+            for line in f:
+                stripped = line.strip()
+                if not stripped or stripped.startswith("#") or ";" not in stripped:
+                    continue
+                parts = stripped.split(";")
+                if len(parts) < 2:
+                    continue
+                src_hex = parts[0].strip()
+                tgt_hex = parts[1].strip()
+                if " " in src_hex:
+                    continue
+                try:
+                    src_cp = int(src_hex, 16)
+                    if src_cp <= 127:
+                        continue
+                    src_char = chr(src_cp)
+                    tgt_chars = "".join(chr(int(h, 16)) for h in tgt_hex.split() if h)
+                    if src_char and tgt_chars:
+                        merged[src_char] = tgt_chars
+                except ValueError:
+                    continue
+
+    merged.update(BASE_UTS39_CONFUSABLE_MAP)
+    return merged
+
+
+UTS39_CONFUSABLE_MAP: Dict[str, str] = load_full_uts39_confusables()
+
 ZERO_WIDTH_CHARS: Set[str] = {
     '\u00ad',
     '\u200b',
@@ -281,6 +322,7 @@ def get_character_script(char: str) -> str:
         return 'LATIN' if char.isalpha() else 'COMMON'
     try:
         name = unicodedata.name(char)
+        first_token = name.split()[0]
         if 'CYRILLIC' in name:
             return 'CYRILLIC'
         if 'GREEK' in name:
@@ -297,18 +339,33 @@ def get_character_script(char: str) -> str:
             return 'ASIAN'
         if 'LATIN' in name:
             return 'LATIN'
-        return 'OTHER'
+        if 'MATHEMATICAL' in name:
+            return 'MATHEMATICAL'
+        return first_token
     except ValueError:
         return 'UNKNOWN'
 
 
 def compute_uts39_skeleton(text: str) -> Tuple[str, int]:
+    """
+    Chuyển đổi chuỗi sang skeleton chuẩn hóa toàn cầu (NFKC + Bảng 6,700+ quy tắc UTS #39).
+    Trả về (chuỗi_skeleton, số_lượng_ký_tự_biến_đổi).
+    """
     skeleton_chars = []
     replacement_count = 0
     for char in text:
         if char in UTS39_CONFUSABLE_MAP:
-            skeleton_chars.append(UTS39_CONFUSABLE_MAP[char])
+            mapped = UTS39_CONFUSABLE_MAP[char]
+            skeleton_chars.append(mapped)
             replacement_count += 1
+        elif ord(char) > 127:
+            nfkc_char = unicodedata.normalize('NFKC', char)
+            if nfkc_char != char:
+                sub_mapped = ''.join(UTS39_CONFUSABLE_MAP.get(c, c) for c in nfkc_char)
+                skeleton_chars.append(sub_mapped)
+                replacement_count += 1
+            else:
+                skeleton_chars.append(char)
         else:
             skeleton_chars.append(char)
     return ''.join(skeleton_chars), replacement_count
@@ -408,7 +465,7 @@ def extract_unicode_features(url: str) -> Dict[str, Any]:
     scripts_set: Set[str] = set()
 
     for char in target_text:
-        if char.isalpha():
+        if char.isalpha() or ord(char) > 127:
             script = get_character_script(char)
             if script not in ('COMMON', 'SPECIAL'):
                 scripts_found.append(script)

@@ -66,7 +66,13 @@ function renderPrediction(data) {
   aiProb.textContent = `${(data.ai_probability * 100).toFixed(2)}%`;
   unicodeGate.textContent = data.unicode_gate === 1 ? "BAT (CO DAU HIEU)" : "SACH (0)";
   unicodeGate.style.color = data.unicode_gate === 1 ? "#ef4444" : "#10b981";
-  opticalDiff.textContent = `${data.optical_discrepancy}`;
+  if (data.is_brand_spoof && data.optical_pixel_similarity > 0) {
+    opticalDiff.textContent = `${(data.optical_pixel_similarity * 100).toFixed(1)}% (${data.spoofed_brand})`;
+    opticalDiff.style.color = "#ef4444";
+  } else {
+    opticalDiff.textContent = `Lech ${data.optical_discrepancy}`;
+    opticalDiff.style.color = "#f1f5f9";
+  }
   latencyMs.textContent = `${data.latency_ms} ms`;
 
   domainRaw.textContent = data.domain_raw || "--";

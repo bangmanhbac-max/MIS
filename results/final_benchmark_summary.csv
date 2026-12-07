@@ -1,7 +1,7 @@
 Chien_luoc,Avg_F1 (W2-W8),Avg_PR_AUC,Avg_FPR,F1_Homograph_Sau_W8,Forgetting_Rate_Homo,Nhan_that_AL,Nhan_gia_Auto,Ca_mau_thuan_Cuu_ho,Kich_thuoc_Pool_TB
-no_update,0.9564,0.993,0.0059,0.9088,0.0,0,0,0,4742
-random_cumulative,0.9657,0.9936,0.0073,0.9094,-0.0006,788,0,0,5290
-uncertainty_sliding,0.7823,0.8885,0.2855,0.0335,0.8753,788,0,0,112
-uncertainty_cumulative,0.9712,0.9943,0.0084,0.9117,-0.0029,788,0,0,5290
-naive_pseudo,0.9733,0.9941,0.0112,0.666,0.2428,788,14928,0,2945
-uniguard_acl,0.9713,0.9934,0.0092,0.8837,0.0251,788,2800,0,1512
+no_update,0.9583,0.9937,0.0051,0.9388,0.0,0,0,0,4742
+random_cumulative,0.9634,0.9938,0.0052,0.9372,0.0016,788,0,0,5290
+uncertainty_sliding,0.6232,0.7865,0.4044,0.0575,0.8813,788,0,0,112
+uncertainty_cumulative,0.9752,0.9952,0.0052,0.9357,0.0031,788,0,0,5290
+naive_pseudo,0.976,0.9945,0.0072,0.666,0.2728,788,14973,0,2951
+uniguard_acl,0.9756,0.9943,0.0073,0.92,0.0188,788,2800,0,1512

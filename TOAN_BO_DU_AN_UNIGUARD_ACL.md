@@ -9,7 +9,7 @@
 1. [Bức tranh Tổng thể Dự án và Bài toán Đặt ra](#1-bức-tranh-tổng-thể-dự-án-và-bài-toán-đặt-ra)
 2. [Sơ đồ Kiến trúc Thư mục Dự án](#2-sơ-đồ-kiến-trúc-thư-mục-dự-án)
 3. [Giải thích Chi tiết Nguồn Dữ liệu và Cách chống Rò rỉ](#3-giải-thích-chi-tiết-nguồn-dữ-liệu-và-cách-chống-rò-rỉ)
-4. [Hệ thống Trích xuất Đặc trưng Đa góc nhìn Dual-View](#4-hệ-thống-trích-xuất-đặc-trưng-đa-góc-nhìn-dual-view)
+4. [Hệ thống Phòng thủ 3 Tầng & Trích xuất Đặc trưng Đa góc nhìn Dual-View (66 chiều)](#4-hệ-thống-phòng-thủ-3-tầng-trích-xuất-đặc-trưng-đa-góc-nhìn-dual-view-66-chiều)
 5. [Kiến trúc Mô hình Mới UniGuard-ACL](#5-kiến-trúc-mô-hình-mới-uniguard-acl)
 6. [Hệ thống Giả lập Thực nghiệm H1 đến H5](#6-hệ-thống-giả-lập-thực-nghiệm-h1-đến-h5)
 7. [Hướng dẫn Tự chạy qua File Jupyter Notebook và AI Extension](#7-hướng-dẫn-tự-chạy-qua-file-jupyter-notebook-và-ai-extension)
@@ -73,17 +73,20 @@ M:\CV_phishing\
 │
 ├── TOAN_BO_DU_AN_UNIGUARD_ACL.md       <-- [Tài liệu này] Giải thích toàn bộ dự án từ A-Z
 ├── UniGuard_ACL_Thuc_Nghiem.ipynb       <-- [Jupyter Notebook] Mở lên bấm Run từng ô để học & chạy thực nghiệm
-├── api_server.py                        <-- Server API nạp file .joblib phục vụ Browser AI Extension
+├── api_server.py                        <-- Server API v2.0 nạp .joblib + OpenCV Pixel Similarity phục vụ Extension
 ├── chay_extension_server.bat            <-- Nút bật nhanh AI Extension Server (Windows)
 ├── chay_thu_t14.py                      <-- Công cụ X-Ray soi mã Unicode, Hex UTF-8 và Bit nhị phân từng ký tự
-├── requirements.txt                     <-- Danh sách thư viện Python cần thiết
+├── requirements.txt                     <-- Danh sách thư viện Python cần thiết (LightGBM, Pillow, OpenCV...)
 │
 ├── extension/                           <-- Tiện ích trình duyệt Chrome / Edge (Manifest V3)
 │   ├── manifest.json, background.js     <-- Tự động quét tab & đổi màu huy hiệu cảnh báo
-│   └── popup.html, popup.css, popup.js  <-- Giao diện X-Ray & 10 nút test nhanh URL lừa đảo
+│   └── popup.html, popup.css, popup.js  <-- Giao diện X-Ray + OpenCV Pixel Matching & 12 nút test nhanh URL lừa đảo
 │
 ├── configs/
-│   └── config.yaml                      <-- Tham số hạt ngẫu nhiên (seeds) và cấu hình đường dẫn chuẩn
+│   ├── config.yaml                      <-- Tham số hạt ngẫu nhiên (seeds) và cấu hình đường dẫn chuẩn
+│   ├── confusables.txt                  <-- Bảng chuẩn chính thức Unicode Consortium UTS #39 (6.767 quy tắc)
+│   ├── protected_brands.txt             <-- 2.500 thương hiệu bảo vệ (chỉ dùng cho Suy diễn Thực tế Tầng 3 OpenCV)
+│   └── benign_trigram_model.json        <-- Bộ chấm điểm âm vị 3-gram từ 35.012 domain sạch tập Train (Zero Leakage)
 │
 ├── data/
 │   ├── real_temporal_benchmark_8windows.csv   <-- Bộ dữ liệu Dòng thời gian thực 2026 (20,042 mẫu, 8 tháng)
@@ -99,10 +102,11 @@ M:\CV_phishing\
 │   │   ├── audit_homograph.py
 │   │   ├── build_real_temporal_dataset.py
 │   │   └── clean_homograph_dataset.py
-│   ├── features/                        <-- Tầng Trích xuất Đặc trưng
-│   │   ├── unicode_features.py          <-- Nhiệm vụ T14: Punycode, Mixed-script, UTS #39, Zero-width, Multi-char
+│   ├── features/                        <-- Tầng Trích xuất Đặc trưng 3 Tầng (66 chiều)
+│   │   ├── unicode_features.py          <-- Tầng 1: 6.767 quy tắc UTS #39 + NFKC + hệ chữ động toàn cầu
 │   │   ├── lexical_features.py          <-- Nhiệm vụ T05: Độ dài, Shannon Entropy, tỷ lệ số, từ khóa, IP
-│   │   └── dual_view.py                 <-- MỚI: Tạo biểu diễn Kép Raw vs Skeleton & Vector độ lệch Delta
+│   │   ├── visual_ascii.py              <-- Tầng 2 & 3: Thuần ASCII (I/0/rn + 3-gram) & OpenCV Pixel Matching
+│   │   └── dual_view.py                 <-- Biểu diễn Kép 66 chiều: Raw vs Skeleton + Delta + Visual ASCII
 │   ├── evaluation/
 │   │   └── metrics.py                   <-- Nhiệm vụ T06: F1, PR-AUC, FPR, Forgetting Rate (Tỷ lệ quên)
 │   └── models/
@@ -110,13 +114,14 @@ M:\CV_phishing\
 │
 ├── tests/                               <-- Bộ kiểm thử tự động đảm bảo chất lượng code
 │   ├── test_unicode_features.py         <-- Kiểm thử 20/20 URL mẫu tấn công đồng hình (Pass 100%)
-│   └── test_lexical_features.py         <-- Kiểm thử 9/9 hàm từ vựng & kết hợp (Pass 100%)
+│   ├── test_lexical_features.py         <-- Kiểm thử 9/9 hàm từ vựng & kết hợp (Pass 100%)
+│   └── test_visual_ascii.py             <-- Kiểm thử 12/12 ca ASCII, NFKC, Cherokee & OpenCV Pixel Similarity (Pass 100%)
 │
 ├── reports/                             <-- Báo cáo kiểm toán dữ liệu chi tiết
 │   ├── DATASET_DOCUMENTATION_REAL.md
 │   └── homograph_audit_report.md
 │
-└── results/                             <-- Thư mục chứa bảng CSV kết quả & biểu đồ xuất ra từ Notebook
+└── results/                             <-- Thư mục chứa bảng CSV, 4 biểu đồ PNG & uniguard_acl_model.joblib (460.4 KB)
 ```
 
 *(Lưu ý quy tắc Repo: Repository chính [`bangmanhbac-max/MIS`](https://github.com/bangmanhbac-max/MIS) chứa đầy đủ mã nguồn, notebook, tài liệu và dữ liệu sạch đã chia; các tệp dữ liệu thô quá lớn ở `data/raw/*.csv` được loại trừ qua `.gitignore`).*
@@ -142,19 +147,24 @@ Dự án sử dụng kiến trúc **Dual-Benchmark (2 bộ dữ liệu chuyên b
 
 ---
 
-## 4. Hệ thống Trích xuất Đặc trưng Đa góc nhìn Dual-View
+## 4. Hệ thống Phòng thủ 3 Tầng & Trích xuất Đặc trưng Đa góc nhìn Dual-View (66 chiều)
 
-Thay vì chỉ nhìn một mặt chuỗi URL như truyền thống, `src/features/dual_view.py` bóc tách mỗi URL thành **3 cụm thông tin**:
+Thay vì chỉ nhìn một mặt chuỗi URL hoặc chỉ giữ vài chục quy tắc thủ công, phiên bản **UniGuard-ACL v2.0** nâng cấp kiến trúc thành **Phòng thủ 3 Tầng Toàn diện** (`66` đặc trưng trong `src/features/dual_view.py` + đối chiếu quang học `OpenCV` ở tầng suy diễn):
 
 1. **Nhánh 1 — Bề mặt Thô (`Raw Surface View`)**:
    - **Từ vựng (`lexical_features.py`)**: Độ dài URL/domain/path/query, Shannon Entropy, tỷ lệ chữ số, ký tự đặc biệt, số lượng dấu `.`/`-`/`/`, dấu `@`, `//` trong path, độ sâu subdomain, IPv4, port, tỷ lệ nguyên âm/phụ âm, phụ âm liên tiếp, và đếm từ khóa nhạy cảm (`login`, `verify`, `paypal`...).
-   - **Unicode bề mặt (`unicode_features.py`)**: Cờ Punycode (`xn--`), số lượng & tỷ lệ ký tự phi ASCII, ký tự tàng hình Zero-width/BiDi (24 mã), số hệ chữ (`Script Count`), cờ trộn chữ (`Mixed-script`), Script Entropy, nhận diện Cyrillic/Greek/Armenia/Asian.
-2. **Nhánh 2 — Khung xương Chuẩn hóa (`UTS #39 Skeleton View`)**:
-   - Giải mã IDNA Punycode → Xóa sạch ký tự tàng hình Zero-width → Ánh xạ bảng `UTS39_CONFUSABLE_MAP` quy toàn bộ chữ cái giả mạo về Latinh chuẩn → Gộp cụm ký tự ghép (`rn` → `m`, `vv` → `w`, `l1` → `ll`, `1l` → `ll`).
+   - **Unicode bề mặt (`unicode_features.py`)**: Cờ Punycode (`xn--`), số lượng & tỷ lệ ký tự phi ASCII, ký tự tàng hình Zero-width/BiDi (24 mã), số hệ chữ (`Script Count`), cờ trộn chữ (`Mixed-script`), Script Entropy, nhận diện động toàn cầu qua `unicodedata.name` (Cyrillic, Greek, Armenia, Georgia, Cherokee, Toán học...).
+2. **Nhánh 2 — Khung xương Chuẩn hóa Toàn cầu (`UTS #39 Skeleton View` — Tầng 1)**:
+   - Giải mã IDNA Punycode → Xóa sạch ký tự tàng hình Zero-width → Chuẩn hóa tương thích **`NFKC`** (bắt các ký tự Toán học `𝐚𝐩𝐩𝐥𝐞.com` → `apple.com`) → Ánh xạ **6.767 quy tắc chính thức từ Unicode Consortium (`configs/confusables.txt`)** quy toàn bộ ký tự giả mạo toàn cầu về Latinh chuẩn → Gộp cụm ký tự ghép (`rn` → `m`, `vv` → `w`, `cl` → `d`, `l1` → `ll`, `1l` → `ll`).
    - Sau đó tính lại Shannon Entropy, độ dài và **quét lại từ khóa nhạy cảm trên khung xương sạch** (giúp lột mặt nạ các từ khóa bị che giấu như `lоgin` chữ Nga).
 3. **Vector Độ lệch Hai Thế Giới (`Delta-Discrepancy` & Cờ An ninh `S(u)`)**:
    - Đo độ lệch Entropy giữa Raw và Skeleton, số từ khóa ẩn được giải mã thêm, độ dài ký tự tàng hình bị cắt bỏ, khoảng cách chỉnh sửa Levenshtein và độ lệch quang học (`1 - Similarity`).
    - Xuất ra **Cờ An ninh Khung xương `S(u) ∈ {0, 1}`** (`unicode_anomaly_gate`): bật `1` ngay lập tức nếu phát hiện dấu vết Punycode, trộn hệ chữ, ký tự tàng hình, ký tự UTS #39 confusable hoặc cụm ghép đánh lừa thị giác.
+4. **Tầng 2 — Đặc trưng Nội tại Thuần ASCII (`src/features/visual_ascii.py` — 13 chiều, Zero Leakage)**:
+   - Giải quyết các đòn đánh **100% ASCII hợp lệ** mà mọi bảng Unicode không bắt được (`paypaI.com`, `g00gle.com`, `rnicrosoft.com`):
+   - Trích xuất cờ chữ `I` hoa xen giữa chữ thường, số `0/1/3/5` leet kẹp giữa chữ cái, số lượng chuyển tiếp chữ–số bất thường, cụm phụ âm lạ và **Độ tăng tự nhiên âm vị (`CharTrigramNaturalnessScorer`)** từ `configs/benign_trigram_model.json` (14.478 trigram huấn luyện **100% trên 35.012 tên miền sạch thuộc tập Train**, hoàn toàn không đụng tới tập Test).
+5. **Tầng 3 — Thị giác Máy tính `OpenCV` & Danh sách Thương hiệu (`api_server.py` / Demo thực tế)**:
+   - Ở tầng triển khai thực tế, hệ thống dùng `Pillow` vẽ tên miền thành ảnh điểm ảnh thật (font `Arial`) và dùng `OpenCV` (`cv2.matchTemplate` NCC + Cosine Similarity) so khớp quang học với **2.500 thương hiệu bảo vệ** (`configs/protected_brands.txt`, gồm `isvnu.edu.vn`, `vietcombank.com.vn` và Top Tranco) để chốt hạ các biến thể thuần ASCII siêu tinh vi với độ tương đồng hình ảnh ~`0.88–1.00`. *(Tầng này được cách ly hoàn toàn khỏi tập Train/Test H4 để đảm bảo chuẩn khoa học Zero Leakage).*
 
 ---
 
@@ -203,12 +213,12 @@ Bạn chỉ cần mở file **[`UniGuard_ACL_Thuc_Nghiem.ipynb`](UniGuard_ACL_Th
    - Trước mỗi ô code đều có phần **Giải thích tiếng Việt dễ hiểu** (ô Markdown): nó giải thích ô code bên dưới đang làm bước gì, dùng hàm nào và kết quả in ra nói lên điều gì.
    - Các bảng biểu kết quả sẽ tự động lưu thành file `.csv` và biểu đồ `.png` sắc nét trong thư mục `results/` để bạn chép thẳng vào báo cáo Word / Slide thuyết trình!
 4. Ở **Phần 6** của Notebook, bạn có thể tự điền bất kỳ đường link nào vào danh sách `urls_thu_nghiem` và bấm chạy để xem `UniGuard-ACL` bóc tách đặc trưng và phán đoán An toàn / Lừa đảo ngay lập tức.
-5. Ở **Phần 7** của Notebook, mô hình cuối cùng được kiểm thử lại trên tập Test độc lập (`homograph_test.csv`) và tự động đóng gói thành file **`results/uniguard_acl_model.joblib`** (`415.2 KB`) sẵn sàng để nạp vào Web App / AI Extension.
+5. Ở **Phần 7** của Notebook, mô hình cuối cùng được kiểm thử lại trên tập Test độc lập (`homograph_test.csv`: F1 **0.9200**, PR-AUC **0.9786**) và tự động đóng gói thành file **`results/uniguard_acl_model.joblib`** (`460.4 KB`, phiên bản `UniGuard-ACL-v2.0-3Tier`) sẵn sàng để nạp vào Web App / AI Extension.
 
 ### 7.2. Chạy AI Extension trên Trình duyệt Chrome / Edge
 1. Bật server API cục bộ bằng cách bấm đúp file `chay_extension_server.bat` (hoặc chạy `C:\Users\ADMIN\AppData\Local\Programs\Python\Python312\python.exe api_server.py`).
 2. Mở `chrome://extensions/` (hoặc `edge://extensions/`), bật **Developer mode** → bấm **Load unpacked** → chọn thư mục `extension/`.
-3. Bấm vào biểu tượng khiên **UniGuard-ACL** để xem AI quét tự động tab đang mở hoặc thử nghiệm ngay 10 mẫu link lừa đảo/đồng hình có sẵn.
+3. Bấm vào biểu tượng khiên **UniGuard-ACL** để xem AI quét tự động tab đang mở, xem điểm **OpenCV Pixel Similarity** hoặc thử nghiệm ngay **12 mẫu link** có sẵn (bao gồm `isvnu.edu.vn`, `іѕvnu.edu.vn` chữ Nga, `𝐚𝐩𝐩𝐥𝐞.com` Toán học, `paypaI.com`, `g00gle.com`, `rnicrosoft.com`, Zero-width...).
 
 *(Để chạy công cụ X-Ray soi bit nhị phân `01100111` cho riêng một link bất kỳ, bạn vẫn có thể mở Terminal gõ: `python chay_thu_t14.py "https://www.gооgle.com"`).*
 

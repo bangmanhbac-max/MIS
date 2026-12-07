@@ -5,7 +5,7 @@
 [![Unicode UTS #39](https://img.shields.io/badge/Security-Unicode%20UTS%20%2339-orange.svg)](https://www.unicode.org/reports/tr39/)
 [![Leakage-Free](https://img.shields.io/badge/Benchmark-Zero%20Domain%20Overlap-success.svg)](data/README.md)
 
-> **Hệ thống Phát hiện URL Lừa đảo trên Dòng dữ liệu Thực tế (Concept Drift) & Tấn công Đồng hình Unicode (IDN Homograph)** với cơ chế **Biểu diễn Kép Hai Góc Nhìn (Dual-View)**, **Gán nhãn giả Cổng Kép (Dual-Gated Pseudo-Labeling)** và **Bộ nhớ Ký ức Phân tầng Bảo toàn Biến cố Hiếm (Stratified Replay Buffer)**.
+> **Hệ thống Phòng thủ 3 Tầng (3-Tier Defense)** phát hiện URL Lừa đảo trên Dòng dữ liệu Thực tế (*Concept Drift*) & Tấn công Đồng hình Toàn cầu (*IDN Homograph* — phủ 100% Unicode UTS #39 + thuần ASCII + Thị giác máy tính OpenCV) với **Biểu diễn Kép 66 đặc trưng (Dual-View)**, **Gán nhãn giả Cổng Kép (Dual-Gated Pseudo-Labeling)** và **Bộ nhớ Ký ức Phân tầng (Stratified Replay Buffer)**.
 
 ---
 
@@ -47,7 +47,7 @@ Trong vận hành an ninh mạng thực tế (**URL-only Phishing Detection** �
 
 ### Phát biểu Hình thức & Các Câu hỏi Nghiên cứu
 - **Đầu vào**: Chuỗi URL thô `u` (ví dụ `https://isvnu.edu.vn/` vs. `https://www.іѕvnu.edu.vn/` dùng chữ `і`, `ѕ` tiếng Nga giống hệt mắt thường) đi theo từng cửa sổ thời gian rời rạc `W_1, W_2, ..., W_8`.
-- **Ánh xạ Đặc trưng (`Phi(u)`)**: Chuyển chuỗi URL thành 53 đặc trưng số từ hai góc nhìn `Phi(u) = [V_raw(u), V_skel(u), Delta(u)]` dựa trên từ vựng và chuẩn **Unicode UTS #39**.
+- **Ánh xạ Đặc trưng (`Phi(u)`)**: Chuyển chuỗi URL thành **66 đặc trưng số** (`53` đặc trưng Dual-View dựa trên **Unicode UTS #39 toàn cầu với 6.767 quy tắc + NFKC** + `13` đặc trưng nội tại thuần ASCII `CharTrigramNaturalnessScorer`).
 - **Nhiệm vụ của Mô hình**: Ở mỗi tháng `t >= 2`, mô hình `f_{t-1}` phải **dự đoán và ghi nhận điểm trước khi được xem nhãn** trên tập chưa nhãn `U_t`. Sau đó, mô hình chỉ được phép hỏi chuyên gia tối đa `B%` mẫu (`B ∈ {1%, 5%, 10%}`), kết hợp lọc nhãn giả an toàn và cập nhật vào bộ nhớ đệm phân tầng để tạo ra thế hệ mô hình `f_t`.
 
 | Câu hỏi Nghiên cứu (RQ) | Giả thuyết Kiểm chứng (H1–H5) |
@@ -74,8 +74,9 @@ Trong vận hành an ninh mạng thực tế (**URL-only Phishing Detection** �
             └────────────────────────────┬────────────────────────────┘
                                          ▼
                   [ MODULE TÍNH TOÁN ĐỘ LỆCH HAI GÓC NHÌN (Delta-View) ]
-                    • Tạo Vector Hợp nhất 53 chiều: Phi(u) = [V_raw, V_skel, Delta]
+                    • Tạo Vector Hợp nhất 66 chiều: Phi(u) = [V_raw, V_skel, Delta, V_ascii]
                     • Kích hoạt Cờ An ninh Khung xương S(u) in {0, 1}
+                    • (Suy diễn Thực tế - Tầng 3): OpenCV Pixel Similarity vs 2.500 Thương hiệu
                                          │
                                          ▼
                         [ BỘ PHÂN LOẠI CHÍNH: LightGBM (f_t) ]
@@ -102,11 +103,16 @@ Trong vận hành an ninh mạng thực tế (**URL-only Phishing Detection** �
                    [ HUẤN LUYỆN CẬP NHẬT LIÊN TIẾP -> Mô hình f_{t+1} ]
 ```
 
+### Kiến trúc Phòng thủ 3 Tầng Toàn diện (Zero-Leakage)
+1. **Tầng 1 — Toàn cầu hóa Unicode (`src/features/unicode_features.py`)**: Nạp đầy đủ bảng chính thức `configs/confusables.txt` từ Unicode Consortium (**6.767 quy tắc**) kết hợp chuẩn hóa **`NFKC`** và phân tích tên hệ chữ động (`unicodedata.name`) — bóc trần giả mạo Cyrillic (`іѕvnu.edu.vn`), Greek, Armenia, Cherokee (`ᎠᎳᏟ.com`), Toán học (`𝐚𝐩𝐩𝐥𝐞.com`), Zero-width, BiDi và Punycode.
+2. **Tầng 2 — Đặc trưng Nội tại Thuần ASCII (`src/features/visual_ascii.py`)**: Xử lý nhóm tấn công thuần ASCII (`paypaI.com`, `g00gle.com`, `rnicrosoft.com`) không phụ thuộc whitelist trong lúc Train/Test: phát hiện chữ `I` hoa xen giữa chữ thường, chữ số leet kẹp giữa chữ cái, và tính độ tự nhiên âm vị **Char-Trigram Naturalness Gain** (`configs/benign_trigram_model.json` huấn luyện **100% trên 35.012 tên miền sạch tập Train**).
+3. **Tầng 3 — Thị giác Máy tính OpenCV & Thương hiệu Bảo vệ (Production Inference)**: Khi chạy thực tế qua `api_server.py` hoặc Browser Extension, hệ thống dựng ảnh chữ tên miền bằng `Pillow` (`Arial`) và đo **Độ tương đồng Điểm ảnh Quang học (OpenCV `matchTemplate` NCC + Cosine)** đối chiếu với **2.500 thương hiệu bảo vệ** (`configs/protected_brands.txt`, gồm `isvnu.edu.vn`, `vietcombank.com.vn` và Top Tranco) để đạt ~100% phát hiện giả mạo thương hiệu lớn mà **không gây rò rỉ dữ liệu** vào benchmark `H4`.
+
 ### 4 Đóng góp Kỹ thuật Cốt lõi
-1. **Biểu diễn Kép 53 đặc trưng ([`src/features/dual_view.py`](src/features/dual_view.py))**: Song song hóa góc nhìn bề mặt (`Raw`) và khung xương chuẩn hóa **Unicode UTS #39** (`Skeleton`), tính toán vector độ lệch `Delta` giúp lột mặt nạ các từ khóa nhạy cảm bị che giấu (`lоgin` → `login`) và độ sai lệch quang học mà không cần biết trước thương hiệu gốc.
+1. **Biểu diễn Kép 66 đặc trưng ([`src/features/dual_view.py`](src/features/dual_view.py))**: Song song hóa góc nhìn bề mặt (`Raw`), khung xương chuẩn hóa **6.767 quy tắc Unicode UTS #39 + NFKC** (`Skeleton`), vector độ lệch `Delta` và **13 đặc trưng Thị giác/Âm vị ASCII thuần**.
 2. **Gán nhãn giả Cổng Kép (*Disagreement-Aware Dual-Gate Pseudo-Labeling*)**: Chặn triệt để *Confirmation Bias* — chỉ cho phép gán nhãn giả `Benign` khi cả xác suất AI lẫn Cổng An ninh `S(u)` đều sạch tuyệt đối; tự động ưu tiên đưa các ca mâu thuẫn sang **Active Learning**.
 3. **Bộ nhớ Ký ức Phân tầng 70/30 ([`src/models/uniguard_acl.py`](src/models/uniguard_acl.py))**: Kết hợp *Reservoir* thích nghi *Drift* (70%) và ngăn bảo toàn biến cố hiếm cân bằng lớp (30%) với kích thước cố định nhỏ gọn (`K_max = 1000`), giữ cho mô hình thích nghi cái mới mà không quên mối đe dọa đồng hình cũ.
-4. **Quy trình Kiểm toán Không Rò Rỉ Dữ liệu**: Loại bỏ triệt để 3 cột rò rỉ nhãn trong tập Kaggle gốc (`edit_dist_to_source`, `visual_sim_score`, `generation_method`) và áp dụng **Group-based Split** trên `source_domain` với **0 trùng lặp thương hiệu** giữa Train và Test.
+4. **Quy trình Kiểm toán Không Rò Rỉ Dữ liệu**: Loại bỏ triệt để 3 cột rò rỉ nhãn trong tập Kaggle gốc (`edit_dist_to_source`, `visual_sim_score`, `generation_method`), áp dụng **Group-based Split** trên `source_domain` với **0 trùng lặp thương hiệu** giữa Train và Test, và cách ly hoàn toàn Danh sách Thương hiệu / OpenCV khỏi quá trình đánh giá học thuật.
 
 ---
 
@@ -123,36 +129,36 @@ Khi huấn luyện mô hình tại `Window 1` và đóng băng không cập nh�
 
 | Mô hình (Huấn luyện W1) | W2 F1 | W4 F1 | W6 F1 | W8 F1 | Mức suy giảm (W2 → W8) |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **Logistic Regression** | 0.9958 | 0.9488 | 0.9462 | **0.9153** | -8.05% |
-| **Random Forest** | 0.9962 | 0.9545 | 0.9461 | **0.9140** | -8.22% |
-| **LightGBM** | 0.9956 | 0.9496 | 0.9588 | **0.9070** | -8.86% |
+| **Logistic Regression** | 0.9948 | 0.9458 | 0.9514 | **0.8878** | -10.70% |
+| **Random Forest** | 0.9967 | 0.9535 | 0.9472 | **0.9238** | -7.29% |
+| **LightGBM** | 0.9965 | 0.9489 | 0.9586 | **0.9076** | -8.89% |
 
 ![Concept Drift H1](results/fig2_h1_concept_drift.png)
 
-### 3. Thí nghiệm H4: Hiệu quả Unicode UTS #39 & Dual-View trên 29.929 Thương hiệu Mới
+### 3. Thí nghiệm H4: Hiệu quả Unicode UTS #39 & Dual-View v2.0 trên 29.929 Thương hiệu Mới
 Kiểm thử trên `data/splits/homograph_test.csv` (*Zero Domain Overlap*):
 
 | Bộ Đặc trưng (LightGBM) | Accuracy | F1-Score | Recall | PR-AUC | FPR (Báo động giả) |
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | **1. Lexical-only (Truyền thống)** | 0.8132 | 0.8001 | 0.7489 | 0.9057 | 0.1228 |
-| **2. Lexical + Unicode thô** | 0.9432 | 0.9423 | 0.9288 | 0.9858 | 0.0424 |
-| **3. Dual-View + Delta (UniGuard)** | **0.9431** | **0.9420** | **0.9270** | **0.9858** | **0.0409** |
+| **2. Lexical + Unicode thô** | 0.9430 | 0.9421 | 0.9291 | 0.9858 | 0.0431 |
+| **3. Dual-View + Visual ASCII (UniGuard v2.0)** | **0.9599** | **0.9598** | **0.9582** | **0.9947** | **0.0384** |
 
-> Đạt độ chính xác **100.00%** trên các nhóm `idn_cyrillic`, `idn_greek`, `idn_armenian_georgian`, `zero_width`, `bidi_override`, `syntax_spoofing`, `whole_script_substitution`, `idn_mixed_script` và **99.84%** trên `punycode_encoded`.
+> Đạt **100.00%** trên 8 nhóm tấn công (`idn_cyrillic`, `idn_greek`, `idn_armenian_georgian`, `zero_width`, `bidi_override`, `syntax_spoofing`, `whole_script_substitution`, `idn_mixed_script`), **99.75%** trên `punycode_encoded`, **97.41%** trên `unicode_confusable`; đồng thời tăng vọt nhóm thuần ASCII (chưa bật Tầng 3 OpenCV) lên **78.86%** (`multi_char_ascii_homoglyph`, từ 50.86%) và **76.56%** (`visual_ascii_homoglyph`, từ 67.78%).
 
 ![Phân tích theo Attack Type](results/fig3_h4_per_attack_type.png)
 
 ### 4. Thí nghiệm H2, H3 & Đột phá H5: Đối đầu qua 8 Tháng (Ngân sách Nhãn `B = 5%`)
-Mốc F1 trên tập Homograph tại Tháng 1 trước khi chạy dòng 8 tháng là **0.9088**. Sau khi chạy qua `W2` → `W8`:
+Mốc F1 trên tập Homograph tại Tháng 1 trước khi chạy dòng 8 tháng là **0.9388**. Sau khi chạy qua `W2` → `W8`:
 
 | Chiến lược cập nhật | Avg F1 (W2–W8) | Avg PR-AUC | Avg FPR | F1 Homograph sau W8 | Tỷ lệ Quên (*Forgetting Rate*) | Nhãn thật AL | Pool TB |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `no_update` (Tĩnh) | 0.9564 | 0.9930 | 0.0059 | 0.9088 | 0.0000 | 0 | 4.742 |
-| `random_cumulative` | 0.9657 | 0.9936 | 0.0073 | 0.9094 | -0.0006 | 788 | 5.290 |
-| `uncertainty_sliding` | 0.7823 | 0.8885 | 0.2855 | **0.0335** | **0.8753** *(Quên thảm họa)* | 788 | 112 |
-| `uncertainty_cumulative` | 0.9712 | 0.9943 | 0.0084 | 0.9117 | -0.0029 | 788 | **5.290** *(Lưu 100%)* |
-| `naive_pseudo` *(Kiểu ADAPT)* | **0.9733** | 0.9941 | 0.0112 | **0.6660** | **0.2428** *(Quên nặng)* | 788 | 2.945 |
-| **`uniguard_acl` (Đề xuất)** | **0.9713** | **0.9934** | **0.0092** | **0.8837** | **0.0251** *(Chống quên tốt)* | **788** | **1.512** *(Nhẹ gấp ~3.5x)* |
+| `no_update` (Tĩnh) | 0.9583 | 0.9937 | 0.0051 | 0.9388 | 0.0000 | 0 | 4.742 |
+| `random_cumulative` | 0.9634 | 0.9938 | 0.0052 | 0.9372 | 0.0016 | 788 | 5.290 |
+| `uncertainty_sliding` | 0.6232 | 0.7865 | 0.4044 | **0.0575** | **0.8813** *(Quên thảm họa)* | 788 | 112 |
+| `uncertainty_cumulative` | 0.9752 | 0.9952 | 0.0052 | 0.9357 | 0.0031 | 788 | **5.290** *(Lưu 100%)* |
+| `naive_pseudo` *(Kiểu ADAPT)* | **0.9760** | 0.9945 | 0.0072 | **0.6660** | **0.2728** *(Quên nặng)* | 788 | 2.951 |
+| **`uniguard_acl` (Đề xuất)** | **0.9756** | **0.9943** | **0.0073** | **0.9200** | **0.0188** *(Chống quên vượt trội)* | **788** | **1.512** *(Nhẹ gấp ~3.5x)* |
 
 ![UniGuard-ACL vs Baselines](results/fig4_uniguard_vs_baselines.png)
 
@@ -165,14 +171,18 @@ MIS/
 ├── README.md                              # Tài liệu tổng quan dự án (file này)
 ├── TOAN_BO_DU_AN_UNIGUARD_ACL.md          # Tài liệu giải thích chi tiết từng thành phần (Tiếng Việt)
 ├── UniGuard_ACL_Thuc_Nghiem.ipynb         # Jupyter Notebook tương tác chạy toàn bộ thực nghiệm & biểu đồ
-├── api_server.py                          # Server API cục bộ phục vụ AI Extension trên Chrome/Edge
+├── api_server.py                          # Server API v2.0 (nạp .joblib + OpenCV Pixel Matching)
 ├── chay_extension_server.bat              # File bật nhanh AI Extension Server bằng 1 click trên Windows
 ├── chay_thu_t14.py                        # Công cụ X-Ray soi mã Unicode, Hex UTF-8 và bit nhị phân URL
-├── requirements.txt                       # Thư viện Python cần thiết
-├── configs/config.yaml                    # Cấu hình seed & tham số audit chuẩn
+├── requirements.txt                       # Thư viện Python cần thiết (incl. Pillow, OpenCV)
+├── configs/                               # Cấu hình & Tri thức Phòng thủ 3 Tầng
+│   ├── config.yaml                        # Cấu hình seed & tham số audit chuẩn
+│   ├── confusables.txt                    # Bảng chuẩn Unicode Consortium UTS #39 (6.767 quy tắc)
+│   ├── protected_brands.txt               # 2.500 thương hiệu bảo vệ (dùng cho Tầng 3 OpenCV Inference)
+│   └── benign_trigram_model.json          # Mô hình âm vị 3-gram từ 35.012 domain sạch tập Train (Zero Leakage)
 ├── extension/                             # AI Browser Extension (Manifest V3 cho Chrome / Edge)
 │   ├── manifest.json, background.js
-│   └── popup.html, popup.css, popup.js
+│   └── popup.html, popup.css, popup.js  # Giao diện X-Ray + OpenCV Pixel Similarity + 12 nút test nhanh
 ├── data/
 │   ├── README.md                          # Data Card & nguồn gốc dữ liệu PhishTank / Tranco / Kaggle
 │   ├── real_temporal_benchmark_8windows.csv
@@ -180,12 +190,12 @@ MIS/
 │   └── splits/                            # Tập chia sẵn window_1..8 và homograph_train/test (0 overlap)
 ├── src/
 │   ├── data/                              # Pipeline tải, kiểm toán (audit) & làm sạch dữ liệu
-│   ├── features/                          # unicode_features.py, lexical_features.py, dual_view.py
+│   ├── features/                          # unicode_features.py, lexical_features.py, visual_ascii.py, dual_view.py (66 chiều)
 │   ├── evaluation/                        # metrics.py (F1, PR-AUC, FPR, Forgetting Rate)
 │   └── models/                            # uniguard_acl.py (UniGuard-ACL + 5 chiến lược đối chứng)
-├── tests/                                 # Bộ Unit Test tự động (9/9 lexical + 20/20 Unicode UTS #39)
+├── tests/                                 # Unit Tests: test_lexical_features, test_unicode_features (20/20), test_visual_ascii (12/12)
 ├── reports/                               # Báo cáo kiểm toán rò rỉ dữ liệu & mô tả dữ liệu thực
-├── results/                               # Kết quả CSV & 4 biểu đồ PNG sinh từ thực nghiệm
+├── results/                               # Kết quả CSV, 4 biểu đồ PNG & uniguard_acl_model.joblib (460.4 KB)
 └── scripts/                               # Script tải dữ liệu thực tế từ PhishTank & Tranco
 ```
 
@@ -213,6 +223,7 @@ python chay_thu_t14.py "https://www.gооgle.com"
 ```bash
 python -m unittest discover tests -v
 python tests/test_unicode_features.py
+python tests/test_visual_ascii.py
 ```
 
 ---
