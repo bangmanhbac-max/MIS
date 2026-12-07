@@ -21,6 +21,44 @@ Trong vận hành an ninh mạng thực tế (**URL-only Phishing Detection** �
 
 ---
 
+## 🎯 Bài toán Đặt ra (Problem Statement)
+
+Để dễ hình dung, bài toán của dự án mô phỏng đúng bài toán an ninh mạng ngoài đời thực theo luồng **Đầu vào → Ràng buộc Thực tế → Mục tiêu Tối ưu**:
+
+```text
+  [ DÒNG DỮ LIỆU THỰC 8 THÁNG ]           [ TẬP ĐỐI KHÁNG ĐỒNG HÌNH ]
+   W1 (Train) -> W2 -> ... -> W8           (12 kỹ thuật giả mạo Unicode,
+   (20,042 URL có mốc thời gian)            0 trùng lặp thương hiệu Test)
+                 │                                       │
+                 └───────────────────┬───────────────────┘
+                                     ▼
+                    [ BỘ NÃO XỬ LÝ: UniGuard-ACL ]
+         1. Chỉ đọc chuỗi URL thô (URL-only, phản hồi < 10 ms).
+         2. Không nhìn trước tương lai (No Temporal Leakage).
+         3. Ngân sách chuyên gia gán nhãn thật tối đa B = 1% / 5% / 10%.
+         4. Bộ nhớ lịch sử cố định giới hạn (K_max = 1,000 mẫu).
+                                     │
+         ┌───────────────────────────┼───────────────────────────┐
+         ▼                           ▼                           ▼
+ [ MỤC TIÊU 1 ]              [ MỤC TIÊU 2 ]              [ MỤC TIÊU 3 ]
+ Thích nghi Drift mới        Không quên đòn cũ           Kháng đồng hình tinh vi
+ (Avg F1 cao qua W2->W8)     (Forgetting Rate thấp)      (Bắt i/s Nga, Zero-width)
+```
+
+### Phát biểu Hình thức & Các Câu hỏi Nghiên cứu
+- **Đầu vào**: Chuỗi URL thô `u` (ví dụ `https://isvnu.edu.vn/` vs. `https://www.іѕvnu.edu.vn/` dùng chữ `і`, `ѕ` tiếng Nga giống hệt mắt thường) đi theo từng cửa sổ thời gian rời rạc `W_1, W_2, ..., W_8`.
+- **Ánh xạ Đặc trưng (`Phi(u)`)**: Chuyển chuỗi URL thành 53 đặc trưng số từ hai góc nhìn `Phi(u) = [V_raw(u), V_skel(u), Delta(u)]` dựa trên từ vựng và chuẩn **Unicode UTS #39**.
+- **Nhiệm vụ của Mô hình**: Ở mỗi tháng `t >= 2`, mô hình `f_{t-1}` phải **dự đoán và ghi nhận điểm trước khi được xem nhãn** trên tập chưa nhãn `U_t`. Sau đó, mô hình chỉ được phép hỏi chuyên gia tối đa `B%` mẫu (`B ∈ {1%, 5%, 10%}`), kết hợp lọc nhãn giả an toàn và cập nhật vào bộ nhớ đệm phân tầng để tạo ra thế hệ mô hình `f_t`.
+
+| Câu hỏi Nghiên cứu (RQ) | Giả thuyết Kiểm chứng (H1–H5) |
+| :--- | :--- |
+| **RQ1 (Concept Drift)** | **H1**: Mô hình tĩnh (`No Update`) sẽ suy giảm hiệu năng rõ rệt theo thời gian thực (`W2 → W8`). |
+| **RQ2 (Active Learning)** | **H2, H3**: Chọn mẫu theo độ bất định (*Uncertainty*) đạt hiệu quả nhãn vượt trội *Random* dưới ngân sách 1%–10%. |
+| **RQ3 (Homograph UTS #39)** | **H4**: Đặc trưng `Unicode UTS #39 + Dual-View` vượt trội hoàn toàn `Lexical-only` trên các thương hiệu mới chưa từng gặp. |
+| **RQ4 (Chống Quên & Nhãn giả)** | **H5**: `UniGuard-ACL` duy trì F1 cao qua 8 tháng đồng thời chống quên đòn đồng hình hiếm tốt hơn hẳn `Sliding Window` và `Naive Pseudo-labeling`. |
+
+---
+
 ## 🏗️ Kiến trúc Hệ thống **UniGuard-ACL**
 
 ```text
@@ -127,9 +165,14 @@ MIS/
 ├── README.md                              # Tài liệu tổng quan dự án (file này)
 ├── TOAN_BO_DU_AN_UNIGUARD_ACL.md          # Tài liệu giải thích chi tiết từng thành phần (Tiếng Việt)
 ├── UniGuard_ACL_Thuc_Nghiem.ipynb         # Jupyter Notebook tương tác chạy toàn bộ thực nghiệm & biểu đồ
+├── api_server.py                          # Server API cục bộ phục vụ AI Extension trên Chrome/Edge
+├── chay_extension_server.bat              # File bật nhanh AI Extension Server bằng 1 click trên Windows
 ├── chay_thu_t14.py                        # Công cụ X-Ray soi mã Unicode, Hex UTF-8 và bit nhị phân URL
 ├── requirements.txt                       # Thư viện Python cần thiết
 ├── configs/config.yaml                    # Cấu hình seed & tham số audit chuẩn
+├── extension/                             # AI Browser Extension (Manifest V3 cho Chrome / Edge)
+│   ├── manifest.json, background.js
+│   └── popup.html, popup.css, popup.js
 ├── data/
 │   ├── README.md                          # Data Card & nguồn gốc dữ liệu PhishTank / Tranco / Kaggle
 │   ├── real_temporal_benchmark_8windows.csv

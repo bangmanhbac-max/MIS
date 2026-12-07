@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UniGuard-ACL AI Shield</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <div>
+          <div class="brand-name">UNIGUARD-ACL</div>
+          <div class="brand-sub">AI Phishing & UTS #39 Shield</div>
+        </div>
+      </div>
+      <div id="api-status" class="status-pill status-checking">CONNECTING</div>
+    </header>
+
+    <section class="scanner-box">
+      <label class="section-label" for="url-input">URL DANG KIEM TRA / NHAP THU CONG</label>
+      <div class="input-row">
+        <input id="url-input" type="text" placeholder="Dan URL bat ky de soi AI & X-Ray..." spellcheck="false" />
+        <button id="scan-btn" type="button">QUET</button>
+      </div>
+      <div class="quick-group">
+        <div class="quick-title">Mau test nhanh (Bam 1 click de kiem tra):</div>
+        <div class="quick-pills">
+          <button class="pill-btn pill-safe" data-url="https://www.google.com/">google.com (Sach)</button>
+          <button class="pill-btn pill-safe" data-url="https://vietcombank.com.vn/">vietcombank.com.vn</button>
+          <button class="pill-btn pill-homo" data-url="https://www.g&#x043E;&#x043E;gle.com/signin">g[o]ogle Nga</button>
+          <button class="pill-btn pill-homo" data-url="https://payp&#x0430;l.com/verify">payp[a]l Nga</button>
+          <button class="pill-btn pill-homo" data-url="https://amaz&#x03BF;n.com/orders">amaz[o]n Hy Lap</button>
+          <button class="pill-btn pill-homo" data-url="https://xn--pple-43d.com/store">Punycode Apple</button>
+          <button class="pill-btn pill-homo" data-url="https://rnicrosoft.com/login">rnicrosoft (rn->m)</button>
+          <button class="pill-btn pill-homo" data-url="https://apple.com&#x200B;/security">apple Zero-Width</button>
+          <button class="pill-btn pill-phish" data-url="http://secure-login-update-paypal-2026.com/verify.php?id=9912">Phishing Tu khoa</button>
+          <button class="pill-btn pill-phish" data-url="http://paypal.com@192.168.1.45/login/verify">Gia mao @ IP</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="result-panel" class="result-panel hidden">
+      <div class="verdict-card" id="verdict-card">
+        <div class="verdict-header">
+          <div>
+            <div class="section-label">PHAN QUYET MO HINH</div>
+            <div id="verdict-title" class="verdict-title">--</div>
+          </div>
+          <div class="risk-metric">
+            <div id="risk-score" class="risk-number">0%</div>
+            <div class="risk-unit">NGUY CO</div>
+          </div>
+        </div>
+
+        <div class="gauge-track">
+          <div id="gauge-fill" class="gauge-fill"></div>
+        </div>
+
+        <div class="telemetry-grid">
+          <div class="tele-item">
+            <span class="tele-label">XAC SUAT AI</span>
+            <span id="ai-prob" class="tele-val">--</span>
+          </div>
+          <div class="tele-item">
+            <span class="tele-label">CONG UNICODE</span>
+            <span id="unicode-gate" class="tele-val">--</span>
+          </div>
+          <div class="tele-item">
+            <span class="tele-label">DO LECH QUANG HOC</span>
+            <span id="optical-diff" class="tele-val">--</span>
+          </div>
+          <div class="tele-item">
+            <span class="tele-label">TOC DO SUY LUAN</span>
+            <span id="latency-ms" class="tele-val">--</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="dual-view-card">
+        <div class="section-label">SO SANH HAI GOC NHIN (RAW VS. UTS #39 SKELETON)</div>
+        <div class="dual-grid">
+          <div class="dual-col">
+            <div class="dual-tag">Mat nguoi thay</div>
+            <div id="domain-raw" class="mono-box">--</div>
+          </div>
+          <div class="dual-col">
+            <div class="dual-tag">Khung xuong UTS #39</div>
+            <div id="domain-skel" class="mono-box skel-box">--</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="anomalies-card" class="anomalies-card hidden">
+        <div class="section-label">CANH BAO AN NINH PHAT HIEN</div>
+        <ul id="anomalies-list" class="anomalies-list"></ul>
+      </div>
+
+      <div id="xray-card" class="xray-card hidden">
+        <div class="section-label">X-RAY BYTE & NHI PHAN KY TU GIA MAO</div>
+        <div id="xray-list" class="xray-list"></div>
+      </div>
+    </section>
+
+    <section id="offline-panel" class="offline-panel hidden">
+      <div class="offline-title">Backend AI chua duoc bat</div>
+      <div class="offline-desc">
+        Hay mo Terminal tai thu muc du an va chay lenh:
+        <code>python api_server.py</code>
+        sau do bam nut QUET lai.
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>Backbone: LightGBM Dual-View</span>
+      <span>UniGuard-ACL v1.0</span>
+    </footer>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

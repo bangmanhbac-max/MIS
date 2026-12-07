@@ -6,22 +6,53 @@
 ---
 
 ## MỤC LỤC
-1. [Bức tranh Tổng thể Dự án và Bài toán Nghiên cứu](#1-bức-tranh-tổng-thể-dự-án-và-bài-toán-nghiên-cứu)
+1. [Bức tranh Tổng thể Dự án và Bài toán Đặt ra](#1-bức-tranh-tổng-thể-dự-án-và-bài-toán-đặt-ra)
 2. [Sơ đồ Kiến trúc Thư mục Dự án](#2-sơ-đồ-kiến-trúc-thư-mục-dự-án)
 3. [Giải thích Chi tiết Nguồn Dữ liệu và Cách chống Rò rỉ](#3-giải-thích-chi-tiết-nguồn-dữ-liệu-và-cách-chống-rò-rỉ)
 4. [Hệ thống Trích xuất Đặc trưng Đa góc nhìn Dual-View](#4-hệ-thống-trích-xuất-đặc-trưng-đa-góc-nhìn-dual-view)
 5. [Kiến trúc Mô hình Mới UniGuard-ACL](#5-kiến-trúc-mô-hình-mới-uniguard-acl)
 6. [Hệ thống Giả lập Thực nghiệm H1 đến H5](#6-hệ-thống-giả-lập-thực-nghiệm-h1-đến-h5)
-7. [Hướng dẫn Tự chạy qua File Jupyter Notebook](#7-hướng-dẫn-tự-chạy-qua-file-jupyter-notebook)
+7. [Hướng dẫn Tự chạy qua File Jupyter Notebook và AI Extension](#7-hướng-dẫn-tự-chạy-qua-file-jupyter-notebook-và-ai-extension)
 8. [Cẩm nang Trả lời Phản biện Hội đồng](#8-cẩm-nang-trả-lời-phản-biện-hội-đồng)
 
 ---
 
-## 1. Bức tranh Tổng thể Dự án và Bài toán Nghiên cứu
+## 1. Bức tranh Tổng thể Dự án và Bài toán Đặt ra
 
-Trong thực tế an ninh mạng, một hệ thống phát hiện liên kết lừa đảo (**URL-only Phishing Detector**) cần phân loại đường dẫn chỉ trong vài mili-giây dựa vào chính chuỗi URL mà không cần truy cập hay tải mã nguồn HTML của trang web độc hại. 
+### 1.1. Ví dụ Trực quan để Dễ Hình dung Bài toán
+Hãy tưởng tượng bạn xây dựng một hệ thống bảo vệ trình duyệt cho sinh viên trường Đại học Quốc gia (hoặc người dùng ngân hàng):
+- Trang thật là: `https://isvnu.edu.vn/`
+- Kẻ tấn công gửi qua tin nhắn một đường link nhìn **giống hệt 100% bằng mắt thường**: `https://www.іѕvnu.edu.vn/` hoặc `https://іsvnu.edu.vn/login` (trong đó chữ `і` là mã tiếng Nga `U+0456`, chữ `ѕ` là `U+0455`), hoặc link có chứa ký tự tàng hình vô hình ở giữa.
+- Đồng thời, mỗi tháng trôi qua, hacker lại đổi sang các tên miền và chiến dịch lừa đảo kiểu mới hoàn toàn (**Concept Drift**). Chuyên gia bảo mật mỗi tháng chỉ đủ sức kiểm tra thủ công khoảng **5% lượng link nghi ngờ nhất** chứ không thể gán nhãn 100%.
 
-Dự án này giải quyết **đồng thời 3 bài toán hóc búa nhất** mà các công trình trước đây trên thế giới (*ShamFinder*, *ADAPT 2025*, *Federated-Continual 2024*) còn bỏ ngỏ khi tách rời nhau:
+Nếu chỉ dùng AI truyền thống:
+1. Học 1 lần rồi đứng yên → Vài tháng sau bị lỗi thời, bắt sót link lừa đảo mới.
+2. Chỉ học dữ liệu tháng mới nhất (*Sliding Window*) → Vì ngoài đời tấn công đồng hình rất hiếm (`< 0.1%`), mô hình sẽ **quên sạch cách bắt link giả mạo tiếng Nga** sau vài tháng.
+3. Dùng nhãn giả tự động gán bừa → AI tưởng `іѕvnu.edu.vn` là trang sạch với độ tự tin 98%, tự nạp lại vào tập học và **mù vĩnh viễn** trước đòn đánh đó (*Confirmation Bias*).
+
+### 1.2. Phát biểu Bài toán Hình thức (Input → Constraints → Output)
+
+```text
+[ ĐẦU VÀO: Luồng 8 tháng W_1..W_8 + Tập Đồng hình ]
+   • Tại tháng t = 1: Học trên tập W_1 có nhãn (và một ít mẫu đồng hình khởi tạo).
+   • Tại tháng t = 2..8: Nhận tập URL mới U_t CHƯA CÓ NHÃN.
+                         │
+                         ▼
+[ 4 RÀNG BUỘC KHOA HỌC BẮT BUỘC ]
+   1. URL-only: Chỉ đọc chuỗi URL (không tải HTML), phản hồi < 10 ms/URL.
+   2. Không nhìn trước tương lai: Phải dự đoán & chấm điểm W_t TRƯỚC KHI xem nhãn.
+   3. Ngân sách nhãn giới hạn: Chỉ được hỏi chuyên gia tối đa B ∈ {1%, 5%, 10%} số mẫu mỗi tháng.
+   4. Bộ nhớ giới hạn: Không lưu phình to 100% quá khứ; bộ đệm tối đa K_max = 1,000 mẫu.
+                         │
+                         ▼
+[ ĐẦU RA & 3 MỤC TIÊU TỐI ƯU ]
+   1. Thích nghi dòng thời gian: Avg F1 & PR-AUC cao qua W_2 -> W_8.
+   2. Chống quên thảm họa: Tỷ lệ quên (Forgetting Rate) cực thấp trên tấn công đồng hình hiếm.
+   3. Kháng ngụy trang Unicode: Bắt chính xác thương hiệu mới chưa từng thấy (Zero Domain Overlap).
+```
+
+### 1.3. Tổng kết 3 Vấn đề Lõi & Đóng góp của Đề tài
+Dự án giải quyết **đồng thời 3 bài toán hóc búa nhất** mà các công trình trước đây trên thế giới (*ShamFinder*, *ADAPT 2025*, *Federated-Continual 2024*) còn bỏ ngỏ khi tách rời nhau:
 
 1. **Suy giảm theo dòng thời gian (*Concept Drift* — Giả thuyết H1)**: Hacker thay đổi chiến thuật lừa đảo mỗi tháng. Một mô hình học máy đứng yên sẽ tụt dốc độ chính xác theo thời gian.
 2. **Nút thắt chi phí gán nhãn (*Labeling Bottleneck* — Giả thuyết H2, H3)**: Ngoài đời thực không thể gán nhãn 100% hàng triệu URL mới mỗi tháng. Cần **Active Learning (Học chủ động)** để chỉ hỏi chuyên gia từ `1% – 10%` mẫu khó nhất, kết hợp **Nhãn giả (Pseudo-labeling)** có kiểm soát để tận dụng dữ liệu dư thừa.
@@ -42,8 +73,14 @@ M:\CV_phishing\
 │
 ├── TOAN_BO_DU_AN_UNIGUARD_ACL.md       <-- [Tài liệu này] Giải thích toàn bộ dự án từ A-Z
 ├── UniGuard_ACL_Thuc_Nghiem.ipynb       <-- [Jupyter Notebook] Mở lên bấm Run từng ô để học & chạy thực nghiệm
+├── api_server.py                        <-- Server API nạp file .joblib phục vụ Browser AI Extension
+├── chay_extension_server.bat            <-- Nút bật nhanh AI Extension Server (Windows)
 ├── chay_thu_t14.py                      <-- Công cụ X-Ray soi mã Unicode, Hex UTF-8 và Bit nhị phân từng ký tự
 ├── requirements.txt                     <-- Danh sách thư viện Python cần thiết
+│
+├── extension/                           <-- Tiện ích trình duyệt Chrome / Edge (Manifest V3)
+│   ├── manifest.json, background.js     <-- Tự động quét tab & đổi màu huy hiệu cảnh báo
+│   └── popup.html, popup.css, popup.js  <-- Giao diện X-Ray & 10 nút test nhanh URL lừa đảo
 │
 ├── configs/
 │   └── config.yaml                      <-- Tham số hạt ngẫu nhiên (seeds) và cấu hình đường dẫn chuẩn
@@ -155,16 +192,23 @@ File Jupyter Notebook chạy tự động toàn bộ **5 thí nghiệm chứng m
 
 ---
 
-## 7. Hướng dẫn Tự chạy qua File Jupyter Notebook
+## 7. Hướng dẫn Tự chạy qua File Jupyter Notebook và AI Extension
 
-Bạn chỉ cần mở duy nhất file **[`UniGuard_ACL_Thuc_Nghiem.ipynb`](UniGuard_ACL_Thuc_Nghiem.ipynb)** trong **VS Code** (hoặc JupyterLab):
+### 7.1. Chạy Thực nghiệm & Sinh File Mô hình qua Jupyter Notebook
+Bạn chỉ cần mở file **[`UniGuard_ACL_Thuc_Nghiem.ipynb`](UniGuard_ACL_Thuc_Nghiem.ipynb)** trong **VS Code** (hoặc JupyterLab):
 
 1. Mở file `UniGuard_ACL_Thuc_Nghiem.ipynb` trong VS Code.
 2. Chọn Kernel Python ở góc trên bên phải là **`Python 3.12`**.
 3. Chạy lần lượt từng ô (**Cell**) từ trên xuống dưới bằng phím tắt `Shift + Enter`:
    - Trước mỗi ô code đều có phần **Giải thích tiếng Việt dễ hiểu** (ô Markdown): nó giải thích ô code bên dưới đang làm bước gì, dùng hàm nào và kết quả in ra nói lên điều gì.
    - Các bảng biểu kết quả sẽ tự động lưu thành file `.csv` và biểu đồ `.png` sắc nét trong thư mục `results/` để bạn chép thẳng vào báo cáo Word / Slide thuyết trình!
-4. Ở **Ô cuối cùng (Phần 6)** của Notebook, bạn có thể tự điền bất kỳ đường link nào vào danh sách `urls_thu_nghiem` và bấm chạy để xem `UniGuard-ACL` bóc tách đặc trưng và phán đoán An toàn / Lừa đảo ngay lập tức.
+4. Ở **Phần 6** của Notebook, bạn có thể tự điền bất kỳ đường link nào vào danh sách `urls_thu_nghiem` và bấm chạy để xem `UniGuard-ACL` bóc tách đặc trưng và phán đoán An toàn / Lừa đảo ngay lập tức.
+5. Ở **Phần 7** của Notebook, mô hình cuối cùng được kiểm thử lại trên tập Test độc lập (`homograph_test.csv`) và tự động đóng gói thành file **`results/uniguard_acl_model.joblib`** (`415.2 KB`) sẵn sàng để nạp vào Web App / AI Extension.
+
+### 7.2. Chạy AI Extension trên Trình duyệt Chrome / Edge
+1. Bật server API cục bộ bằng cách bấm đúp file `chay_extension_server.bat` (hoặc chạy `C:\Users\ADMIN\AppData\Local\Programs\Python\Python312\python.exe api_server.py`).
+2. Mở `chrome://extensions/` (hoặc `edge://extensions/`), bật **Developer mode** → bấm **Load unpacked** → chọn thư mục `extension/`.
+3. Bấm vào biểu tượng khiên **UniGuard-ACL** để xem AI quét tự động tab đang mở hoặc thử nghiệm ngay 10 mẫu link lừa đảo/đồng hình có sẵn.
 
 *(Để chạy công cụ X-Ray soi bit nhị phân `01100111` cho riêng một link bất kỳ, bạn vẫn có thể mở Terminal gõ: `python chay_thu_t14.py "https://www.gооgle.com"`).*
 
