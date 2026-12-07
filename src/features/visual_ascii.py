@@ -78,7 +78,7 @@ def _are_visual_lookalikes(ch_a: str, ch_b: str) -> bool:
     return any(a in grp and b in grp for grp in VISUAL_CONFUSION_GROUPS)
 
 
-def _load_protected_brands() -> Tuple[Dict[str, str], Dict[str, str], Set[str], Dict[str, List[Tuple[str, str]]]]:
+def _load_protected_brands() -> Tuple[Dict[str, str], Dict[str, str], Set[str], Dict[str, List[Tuple[str, str]]], Dict[str, List[Tuple[str, str]]]]:
     """
     Nạp danh sách thương hiệu được bảo vệ và tạo bảng tra cứu O(1) theo cả
     tên miền chuẩn, khung xương thị giác ASCII và chỉ mục typosquatting Edit-1.
@@ -87,6 +87,7 @@ def _load_protected_brands() -> Tuple[Dict[str, str], Dict[str, str], Set[str], 
     folded_brands: Dict[str, str] = {}
     exact_domains: Set[str] = set()
     sub_index: Dict[str, List[Tuple[str, str]]] = defaultdict(list)
+    del_index: Dict[str, List[Tuple[str, str]]] = defaultdict(list)
     if os.path.exists(BRANDS_PATH):
         with open(BRANDS_PATH, "r", encoding="utf-8") as f:
             for line in f:
@@ -105,11 +106,13 @@ def _load_protected_brands() -> Tuple[Dict[str, str], Dict[str, str], Set[str], 
                     for idx in range(len(sld)):
                         mask = sld[:idx] + "*" + sld[idx + 1:]
                         sub_index[mask].append((sld, dom))
-    return exact_brands, folded_brands, exact_domains, dict(sub_index)
+                        del_key = sld[:idx] + sld[idx + 1:]
+                        del_index[del_key].append((sld, dom))
+    return exact_brands, folded_brands, exact_domains, dict(sub_index), dict(del_index)
 
 
 DEFAULT_LOGP, TRIGRAM_LOGP = _load_trigram_scorer()
-EXACT_BRANDS_SLD, FOLDED_BRANDS_SLD, PROTECTED_EXACT_DOMAINS, BRAND_SUB_INDEX = _load_protected_brands()
+EXACT_BRANDS_SLD, FOLDED_BRANDS_SLD, PROTECTED_EXACT_DOMAINS, BRAND_SUB_INDEX, BRAND_DEL_INDEX = _load_protected_brands()
 
 
 def _load_system_font(size: int = 22) -> ImageFont.ImageFont:
@@ -281,15 +284,75 @@ def render_text_to_cv_array(text: str, width: int = 220, height: int = 36) -> np
     return inverted
 
 
+def render_text_to_natural_cv_array(text: str, height: int = 36) -> np.ndarray:
+    """
+    Render chuỗi theo đúng tỷ lệ phông chữ tự nhiên (không bị bóp méo ngang khi khác độ dài)
+    để so khớp cục bộ Multi-Patch OpenCV không bị lệch pha.
+    """
+    canvas_w = max(120, len(text) * 26 + 48)
+    img = Image.new("L", (canvas_w, 64), color=255)
+    draw = ImageDraw.Draw(img)
+    draw.text((8, 8), text, fill=0, font=OPTICAL_FONT)
+    arr = np.array(img, dtype=np.uint8)
+
+    ink_mask = arr < 245
+    if not np.any(ink_mask):
+        return np.zeros((height, 40), dtype=np.float32)
+
+    ys, xs = np.where(ink_mask)
+    cropped = arr[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    new_w = max(16, int(round(cropped.shape[1] * (height / float(cropped.shape[0])))))
+    resized = cv2.resize(cropped, (new_w, height), interpolation=cv2.INTER_AREA)
+    return 255.0 - resized.astype(np.float32)
+
+
+def _compute_multi_patch_similarity(text_a: str, text_b: str, height: int = 36) -> float:
+    arr_a = render_text_to_natural_cv_array(text_a, height=height)
+    arr_b = render_text_to_natural_cv_array(text_b, height=height)
+    max_w = max(arr_a.shape[1], arr_b.shape[1]) + 24
+
+    pad_a = np.zeros((height, max_w), dtype=np.float32)
+    pad_b = np.zeros((height, max_w), dtype=np.float32)
+    pad_a[:, 12:12 + arr_a.shape[1]] = arr_a
+    pad_b[:, 12:12 + arr_b.shape[1]] = arr_b
+
+    n_patches = max(3, min(6, min(len(text_a), len(text_b)) // 3))
+    patch_w = max(18, min(arr_a.shape[1], arr_b.shape[1]) // n_patches)
+    if patch_w > arr_a.shape[1]:
+        patch_w = arr_a.shape[1]
+
+    scores = []
+    for k in range(n_patches):
+        x0 = 12 + min(arr_a.shape[1] - patch_w, int(k * max(0, arr_a.shape[1] - patch_w) / max(1, n_patches - 1)))
+        patch = pad_a[:, x0:x0 + patch_w]
+        lo = max(0, x0 - 14)
+        hi = min(max_w, x0 + patch_w + 14)
+        search = pad_b[:, lo:hi]
+        if search.shape[1] >= patch.shape[1]:
+            res = cv2.matchTemplate(search, patch, cv2.TM_CCOEFF_NORMED)
+            scores.append(max(0.0, float(res.max())))
+
+    if not scores:
+        return 0.0
+    return float(np.mean(scores))
+
+
 def compute_optical_pixel_similarity(text_a: str, text_b: str) -> float:
     """
-    Đo độ tương đồng quang học cấp độ điểm ảnh (0.0 -> 1.0) giữa hai tên miền
-    bằng chuẩn hóa tương quan chéo OpenCV (Normalized Cross-Correlation + Cosine).
+    Đo độ tương đồng quang học cấp độ điểm ảnh (0.0 -> 1.0) giữa hai tên miền:
+      - Cùng độ dài: kết hợp chuẩn hóa toàn cục Cosine/NCC và Multi-Patch cục bộ.
+      - Khác độ dài (cl->d, rn->m, lặp ký tự): dùng OpenCV Multi-Patch trượt ngang giữ đúng tỷ lệ phông.
     """
     if not text_a or not text_b:
         return 0.0
     if text_a == text_b:
         return 1.0
+
+    len_diff = abs(len(text_a) - len(text_b))
+    max_len = max(len(text_a), len(text_b))
+    if len_diff > 0 and len_diff <= max(3, int(0.30 * max_len)):
+        patch_sim = _compute_multi_patch_similarity(text_a, text_b)
+        return round(max(0.0, min(1.0, patch_sim)), 4)
 
     vec_a = render_text_to_cv_array(text_a).flatten()
     vec_b = render_text_to_cv_array(text_b).flatten()
@@ -306,14 +369,19 @@ def compute_optical_pixel_similarity(text_a: str, text_b: str) -> float:
     res = cv2.matchTemplate(img_a, img_b, cv2.TM_CCOEFF_NORMED)
     ncc_sim = float(res[0, 0])
 
-    blended = max(0.0, min(1.0, 0.5 * cosine_sim + 0.5 * ncc_sim))
-    return round(blended, 4)
+    global_sim = max(0.0, min(1.0, 0.5 * cosine_sim + 0.5 * ncc_sim))
+    if len_diff == 0:
+        patch_sim = _compute_multi_patch_similarity(text_a, text_b)
+        blended = 0.5 * global_sim + 0.5 * patch_sim
+    else:
+        blended = global_sim
+    return round(max(0.0, min(1.0, blended)), 4)
 
 
 def _find_edit1_optical_brand(sld_uts: str, domain_raw: str) -> Tuple[Optional[str], float]:
     """
-    Phát hiện giả mạo typosquatting sai khác 1 ký tự (ví dụ githuh.com vs github.com)
-    kết hợp kiểm chứng độ tương đồng điểm ảnh OpenCV để loại trừ trùng lặp ngẫu nhiên.
+    Phát hiện giả mạo typosquatting sai khác 1 ký tự (thay thế githuh->github,
+    lặp ký tự gooogle->google, hoặc lược bỏ microsft->microsoft) qua OpenCV.
     """
     if len(sld_uts) < 5 or sld_uts in EXACT_BRANDS_SLD:
         return None, 0.0
@@ -348,6 +416,30 @@ def _find_edit1_optical_brand(sld_uts: str, domain_raw: str) -> Tuple[Optional[s
             if sim >= req_thresh and sim > best_sim:
                 best_sim = sim
                 best_brand = cand_dom
+
+    if best_brand is None and len(sld_uts) >= 6:
+        for idx in range(len(sld_uts)):
+            cand_sld = sld_uts[:idx] + sld_uts[idx + 1:]
+            if cand_sld in EXACT_BRANDS_SLD and len(cand_sld) >= 5:
+                cand_dom = EXACT_BRANDS_SLD[cand_sld]
+                cand_tld = cand_dom.split(".", 1)[1] if "." in cand_dom else ""
+                if tld_raw and cand_tld and tld_raw == cand_tld:
+                    sim = compute_optical_pixel_similarity(sld_uts, cand_sld)
+                    if sim >= 0.70 and sim > best_sim:
+                        best_sim = sim
+                        best_brand = cand_dom
+
+    if best_brand is None and len(sld_uts) >= 5:
+        for cand_sld, cand_dom in BRAND_DEL_INDEX.get(sld_uts, []):
+            if cand_dom in seen_cands or len(cand_sld) < 6:
+                continue
+            seen_cands.add(cand_dom)
+            cand_tld = cand_dom.split(".", 1)[1] if "." in cand_dom else ""
+            if tld_raw and cand_tld and tld_raw == cand_tld:
+                sim = compute_optical_pixel_similarity(sld_uts, cand_sld)
+                if sim >= 0.75 and sim > best_sim:
+                    best_sim = sim
+                    best_brand = cand_dom
 
     return best_brand, best_sim
 

@@ -203,8 +203,16 @@ def inspect_url_with_uniguard(url: str) -> Dict[str, Any]:
         anomalies.append(
             f"Tang 2 [ASCII]: Phat hien {int(feats['ascii_leet_sandwiched'])} cum chu so chen thay chu cai (Trigram Gain: {feats['ascii_digit_fold_nat_gain']:+.2f})"
         )
+    has_awkward_ascii_cluster = (
+        feats["ascii_awkward_cluster_count"] >= 1
+        and feats["ascii_multi_fold_nat_gain"] > 0
+    )
     if multi_count > 0:
         anomalies.append(f"Tang 2 [ASCII]: Phat hien {multi_count} cum ky tu ghep danh lua thi giac (rn->m, vv->w)")
+    elif has_awkward_ascii_cluster:
+        anomalies.append(
+            f"Tang 2 [ASCII]: Phat hien cum ky tu ghep bat thuong ('rn'/'cl'/'vv', Trigram Gain +{feats['ascii_multi_fold_nat_gain']:.2f})"
+        )
 
     if is_brand_spoof:
         sim_pct = round(pixel_sim * 100.0, 1)
@@ -232,7 +240,12 @@ def inspect_url_with_uniguard(url: str) -> Dict[str, Any]:
     )
     if is_phishing:
         verdict = "PHISHING"
-    elif prob >= 0.35 or multi_count > 0 or (feats["ascii_leet_sandwiched"] > 0 and feats["ascii_digit_fold_nat_gain"] > 0.20):
+    elif (
+        prob >= 0.35
+        or multi_count > 0
+        or has_awkward_ascii_cluster
+        or (feats["ascii_leet_sandwiched"] > 0 and feats["ascii_digit_fold_nat_gain"] > 0.20)
+    ):
         verdict = "SUSPICIOUS"
     else:
         verdict = "SAFE"
@@ -247,6 +260,8 @@ def inspect_url_with_uniguard(url: str) -> Dict[str, Any]:
             anomalies.append(lgbm_reasons[0])
 
     effective_risk = prob
+    if has_awkward_ascii_cluster:
+        effective_risk = max(effective_risk, 0.45)
     if gate == 1:
         effective_risk = max(effective_risk, 0.92)
     if is_ascii_upper_phish:

@@ -18,11 +18,11 @@ from src.features.visual_ascii import (
     EXACT_BRANDS_SLD,
     compute_optical_pixel_similarity,
     extract_ascii_visual_features,
-    render_text_to_cv_array
+    render_text_to_natural_cv_array
 )
 
 st.set_page_config(
-    page_title="UniGuard-ACL v2.0 | 3-Tier Phishing & Homograph Defense",
+    page_title="UniGuard-ACL v2.1 | 3-Tier Phishing & Homograph Defense",
     page_icon="🛡️",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -45,6 +45,8 @@ PRESET_URLS: List[Dict[str, str]] = [
     {"label": "T2+3 ASCII: g00gle.com (số 0)", "url": "https://g00gle.com/signin", "tag": "ASCII"},
     {"label": "T2+3 ASCII: rnicrosoft.com", "url": "https://rnicrosoft.com/verify", "tag": "ASCII"},
     {"label": "T3 OpenCV Typosquat: githuh", "url": "https://githuh.com/", "tag": "ASCII"},
+    {"label": "T3 OpenCV Lặp chữ: gooogle", "url": "https://gooogle.com/", "tag": "ASCII"},
+    {"label": "T2 Ghép cl->d: faroclirect", "url": "https://faroclirectairporttransfers.com/", "tag": "ASCII"},
     {"label": "Cú pháp @ IP Phishing", "url": "http://paypal.com@192.168.1.45/login/verify", "tag": "PHISH"}
 ]
 
@@ -202,25 +204,57 @@ def inject_custom_css() -> None:
 
 
 def build_optical_comparison_banner(text_a: str, text_b: str) -> Image.Image:
-    """Tạo ảnh minh họa trực quan cho Tầng 3 OpenCV: render 2 chuỗi và bản đồ sai lệch điểm ảnh."""
-    arr_a = render_text_to_cv_array(text_a, width=320, height=56)
-    arr_b = render_text_to_cv_array(text_b, width=320, height=56)
+    """Tạo ảnh minh họa trực quan cho Tầng 3 OpenCV: giữ đúng tỷ lệ chữ và căn chỉnh trượt ngang để tránh lệch pha."""
+    nat_a = render_text_to_natural_cv_array(text_a, height=48)
+    nat_b = render_text_to_natural_cv_array(text_b, height=48)
 
-    disp_a = np.clip(255.0 - arr_a, 0, 255).astype(np.uint8)
-    disp_b = np.clip(255.0 - arr_b, 0, 255).astype(np.uint8)
-    diff = np.abs(arr_a - arr_b)
-    diff_norm = np.clip((diff / 255.0) * 255.0, 0, 255).astype(np.uint8)
+    box_w = 340
+    max_nat_w = max(nat_a.shape[1], nat_b.shape[1])
+    if max_nat_w > box_w:
+        scale = box_w / float(max_nat_w)
+        new_h = max(24, int(round(48 * scale)))
+        nat_a = cv2.resize(nat_a, (max(12, int(round(nat_a.shape[1] * scale))), new_h), interpolation=cv2.INTER_AREA)
+        nat_b = cv2.resize(nat_b, (max(12, int(round(nat_b.shape[1] * scale))), new_h), interpolation=cv2.INTER_AREA)
+    else:
+        new_h = 48
+
+    pad_h = 56
+    y_off = (pad_h - new_h) // 2
+    ink_a = np.zeros((pad_h, box_w), dtype=np.float32)
+    ink_b = np.zeros((pad_h, box_w), dtype=np.float32)
+    ink_a[y_off:y_off + new_h, :nat_a.shape[1]] = nat_a
+    ink_b[y_off:y_off + new_h, :nat_b.shape[1]] = nat_b
+
+    diff = np.abs(ink_a - ink_b)
+    if len(text_a) != len(text_b):
+        win = 16
+        step = 6
+        for x in range(0, box_w - win + 1, step):
+            patch = ink_a[:, x:x + win]
+            lo = max(0, x - 12)
+            hi = min(box_w, x + win + 12)
+            best_d = diff[:, x:x + win]
+            best_score = float(np.mean(best_d))
+            for cand_x in range(lo, hi - win + 1):
+                cand_d = np.abs(patch - ink_b[:, cand_x:cand_x + win])
+                sc = float(np.mean(cand_d))
+                if sc < best_score:
+                    best_score = sc
+                    best_d = cand_d
+            diff[:, x:x + win] = np.minimum(diff[:, x:x + win], best_d)
+
+    disp_a = np.clip(255.0 - ink_a, 0, 255).astype(np.uint8)
+    disp_b = np.clip(255.0 - ink_b, 0, 255).astype(np.uint8)
+    diff_norm = np.clip(diff, 0, 255).astype(np.uint8)
 
     rgb_a = cv2.cvtColor(disp_a, cv2.COLOR_GRAY2RGB)
     rgb_b = cv2.cvtColor(disp_b, cv2.COLOR_GRAY2RGB)
-    rgb_diff = np.zeros((56, 320, 3), dtype=np.uint8)
-    rgb_diff[:, :, 0] = 15
-    rgb_diff[:, :, 1] = 23
-    rgb_diff[:, :, 2] = 42
+    rgb_diff = np.zeros((pad_h, box_w, 3), dtype=np.uint8)
     rgb_diff[:, :, 0] = np.clip(15 + diff_norm, 0, 255)
     rgb_diff[:, :, 1] = np.clip(23 + (255 - diff_norm) * 0.12, 0, 255).astype(np.uint8)
+    rgb_diff[:, :, 2] = 42
 
-    canvas = Image.new("RGB", (340, 240), color=(19, 28, 49))
+    canvas = Image.new("RGB", (box_w + 20, 244), color=(19, 28, 49))
     draw = ImageDraw.Draw(canvas)
     try:
         font = ImageFont.truetype("C:/Windows/Fonts/arial.ttf", 13)
@@ -640,12 +674,13 @@ def render_architecture_tab() -> None:
         - Mỗi tháng (`W2 → W8`), kẻ tấn công đổi chiến dịch mới (**Concept Drift**), trong khi chuyên gia chỉ gán nhãn thật tối đa **5%** mẫu nghi ngờ nhất.
         - Tấn công đồng hình ngoài đời rất hiếm (`< 0.1%`), khiến **Sliding Window** quên sạch đòn cũ (*Forgetting Rate* `0.8813`) còn **Naive Pseudo-labeling** dễ tự đầu độc (*Confirmation Bias*).
 
-        **2. Chuỗi Giá trị 3 Tầng trong UniGuard-ACL v2.0:**
+        **2. Chuỗi Giá trị 3 Tầng trong UniGuard-ACL v2.1 (Tách biệt Học thuật & Thực chiến):**
         - **Tầng 1 (100% Unicode Toàn cầu):** `6.767` quy tắc UTS #39 + chuẩn hóa `NFKC` + nhận diện hệ chữ động.
-        - **Tầng 2 (Thuần ASCII Nội tại):** `13` đặc trưng không rò rỉ (`I` hoa, leet, `rn/cl/vv` + Trigram Naturalness từ `35.012` domain sạch tập Train).
-        - **Tầng 3 (Thị giác OpenCV):** Render ảnh font `Arial` + so khớp điểm ảnh NCC/Cosine với `2.500` thương hiệu bảo vệ trong lúc vận hành thực tế (`api_server.py`, Extension, Streamlit Demo) — tách biệt hoàn toàn khỏi ma trận đánh giá `H4`.
+        - **Tầng 2 (Thuần ASCII Nội tại):** `13` đặc trưng không rò rỉ (`I` hoa, leet, `rn/cl/vv` + Trigram Naturalness từ `35.012` domain sạch tập Train) kèm cảnh báo cụm ghép ẩn (`ocl` trong `faroclirect`).
+        - **Tầng 3 (Thị giác OpenCV Multi-Patch):** Render giữ nguyên tỷ lệ phông `Arial` + trượt từng patch `TM_CCOEFF_NORMED` (khắc phục lệch pha khi chênh độ dài `cl->d`, `rn->m`, lặp chữ) đối chiếu `2.500` thương hiệu bảo vệ — tách biệt hoàn toàn khỏi ma trận đánh giá `H4`.
+        - **Giải thích minh bạch (`pred_contrib`) & Gỡ thiên lệch `/path`:** Mô hình sản phẩm [build_production_model.py](scripts/build_production_model.py) giải oan các trang tin tức/chính chủ mới và trích xuất top nguyên nhân từ LightGBM.
 
-        **3. Gán nhãn giả Cổng Kép (Dual-Gate) & Bộ nhớ 70/30:**
+        **3. Gán nhãn giả Cổng Kép (Dual-Gate) & Bộ nhớ 70/30 (Khung bài báo giữ nguyên 100%):**
         - Nếu AI dự đoán nhầm `An toàn` (`P < 0.25`) nhưng Cổng Unicode `S(u) = 1` → **cấm gán nhãn giả** và đẩy thẳng vào đầu hàng đợi Active Learning để cứu hộ.
         - Bộ nhớ đệm cố định `K_max = 1.000` mẫu gồm **70% Drift Anchor** (xu hướng mới) và **30% Rare-Threat Stratified Replay** (khóa chặt nguyên mẫu đồng hình hiếm).
         """
@@ -659,15 +694,15 @@ def main() -> None:
     st.markdown(
         """
         <div class="hero-header">
-            <div class="hero-title">🛡️ UniGuard-ACL v2.0 — Hệ thống Phòng thủ 3 Tầng Phát hiện Phishing & Đồng hình</div>
+            <div class="hero-title">🛡️ UniGuard-ACL v2.1 — Hệ thống Phòng thủ 3 Tầng Phát hiện Phishing & Đồng hình</div>
             <div class="hero-sub">
-                Demo tương tác trực tiếp: Quét URL thời gian thực (< 10 ms), X-Ray mã Unicode UTS #39 toàn cầu (6.767 quy tắc),
-                Đặc trưng Thuần ASCII (I/0/rn + Trigram) và Thị giác Máy tính OpenCV đối chiếu điểm ảnh thương hiệu.
+                Demo tương tác trực tiếp: Quét URL thời gian thực (< 15 ms), X-Ray mã Unicode UTS #39 toàn cầu (6.767 quy tắc),
+                Đặc trưng Thuần ASCII (I/0/rn/cl + Trigram), OpenCV Multi-Patch và giải thích SHAP (pred_contrib).
             </div>
             <div class="badge-row">
                 <span class="sys-badge">Dual-View 66 Đặc trưng</span>
                 <span class="sys-badge">6.767 Quy tắc UTS #39 + NFKC</span>
-                <span class="sys-badge">OpenCV Optical Pixel Matching</span>
+                <span class="sys-badge">OpenCV Multi-Patch Optical</span>
                 <span class="sys-badge">H4 F1: 0.9598 | Anti-Forgetting FR: 0.0188</span>
             </div>
         </div>

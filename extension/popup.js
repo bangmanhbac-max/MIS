@@ -69,6 +69,9 @@ function renderPrediction(data) {
   if (data.is_brand_spoof && data.optical_pixel_similarity > 0) {
     opticalDiff.textContent = `${(data.optical_pixel_similarity * 100).toFixed(1)}% (${data.spoofed_brand})`;
     opticalDiff.style.color = "#ef4444";
+  } else if (data.verified_brand) {
+    opticalDiff.textContent = `Chinh chu (${data.verified_brand})`;
+    opticalDiff.style.color = "#10b981";
   } else {
     opticalDiff.textContent = `Lech ${data.optical_discrepancy}`;
     opticalDiff.style.color = "#f1f5f9";

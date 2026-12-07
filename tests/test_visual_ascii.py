@@ -87,6 +87,17 @@ class TestThreeTierHomographDefense(unittest.TestCase):
         self.assertEqual(r_phish["verdict"], "PHISHING")
         self.assertTrue(any("AI [LightGBM]" in a for a in r_phish["anomalies"]))
 
+        sim_cl = compute_optical_pixel_similarity("faroclirectairporttransfers", "farodirectairporttransfers")
+        self.assertGreater(sim_cl, 0.90)
+
+        res_cl = api_server.inspect_url_with_uniguard("https://faroclirectairporttransfers.com/")
+        self.assertIn(res_cl["verdict"], ("SUSPICIOUS", "PHISHING"))
+        self.assertTrue(len(res_cl["anomalies"]) >= 1)
+
+        res_dup = detect_protected_brand_spoof("https://gooogle.com/")
+        self.assertTrue(res_dup["is_brand_spoof"])
+        self.assertEqual(res_dup["spoofed_brand"], "google.com")
+
 
 if __name__ == "__main__":
     unittest.main()

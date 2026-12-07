@@ -106,7 +106,8 @@ Trong vận hành an ninh mạng thực tế (**URL-only Phishing Detection** �
 ### Kiến trúc Phòng thủ 3 Tầng Toàn diện (Zero-Leakage)
 1. **Tầng 1 — Toàn cầu hóa Unicode (`src/features/unicode_features.py`)**: Nạp đầy đủ bảng chính thức `configs/confusables.txt` từ Unicode Consortium (**6.767 quy tắc**) kết hợp chuẩn hóa **`NFKC`** và phân tích tên hệ chữ động (`unicodedata.name`) — bóc trần giả mạo Cyrillic (`іѕvnu.edu.vn`), Greek, Armenia, Cherokee (`ᎠᎳᏟ.com`), Toán học (`𝐚𝐩𝐩𝐥𝐞.com`), Zero-width, BiDi và Punycode.
 2. **Tầng 2 — Đặc trưng Nội tại Thuần ASCII (`src/features/visual_ascii.py`)**: Xử lý nhóm tấn công thuần ASCII (`paypaI.com`, `g00gle.com`, `rnicrosoft.com`) không phụ thuộc whitelist trong lúc Train/Test: phát hiện chữ `I` hoa xen giữa chữ thường, chữ số leet kẹp giữa chữ cái, và tính độ tự nhiên âm vị **Char-Trigram Naturalness Gain** (`configs/benign_trigram_model.json` huấn luyện **100% trên 35.012 tên miền sạch tập Train**).
-3. **Tầng 3 — Thị giác Máy tính OpenCV & Thương hiệu Bảo vệ (Production Inference)**: Khi chạy thực tế qua `api_server.py` hoặc Browser Extension, hệ thống dựng ảnh chữ tên miền bằng `Pillow` (`Arial`) và đo **Độ tương đồng Điểm ảnh Quang học (OpenCV `matchTemplate` NCC + Cosine)** đối chiếu với **2.500 thương hiệu bảo vệ** (`configs/protected_brands.txt`, gồm `isvnu.edu.vn`, `vietcombank.com.vn` và Top Tranco) để đạt ~100% phát hiện giả mạo thương hiệu lớn mà **không gây rò rỉ dữ liệu** vào benchmark `H4`.
+3. **Tầng 3 — Thị giác Máy tính OpenCV Multi-Patch & Thương hiệu Bảo vệ (Production Inference)**: Khi chạy thực tế qua `api_server.py`, Web Streamlit hoặc Browser Extension, hệ thống dựng ảnh tên miền theo tỷ lệ phông tự nhiên (`Arial`) và đo **Độ tương đồng Điểm ảnh Quang học Multi-Patch (`cv2.matchTemplate TM_CCOEFF_NORMED`)** kết hợp chỉ mục Typosquatting Edit-1 (thay thế `githuh.com`, lặp chữ `gooogle.com`, ghép `cl->d` `faroclirect...`) đối chiếu với **2.500 thương hiệu bảo vệ** (`configs/protected_brands.txt`, gồm `isvnu.edu.vn`, `vietcombank.com.vn` và Top Tranco) — **hoàn toàn cách ly khỏi ma trận Train/Test H1–H5** để không gây rò rỉ dữ liệu học thuật.
+4. **Lớp Sản phẩm Thực chiến (`UniGuard-ACL-v2.1-Debiased` qua `scripts/build_production_model.py`)**: Gỡ định kiến đường dẫn `/path` của tập Tranco gốc, tách rủi ro *Domain vs Path* không cần whitelist cho các web tin tức/báo chí/trường học mới, và trích xuất lý do trực tiếp từ cây quyết định LightGBM (`pred_contrib=True`) lên giao diện.
 
 ### 4 Đóng góp Kỹ thuật Cốt lõi
 1. **Biểu diễn Kép 66 đặc trưng ([`src/features/dual_view.py`](src/features/dual_view.py))**: Song song hóa góc nhìn bề mặt (`Raw`), khung xương chuẩn hóa **6.767 quy tắc Unicode UTS #39 + NFKC** (`Skeleton`), vector độ lệch `Delta` và **13 đặc trưng Thị giác/Âm vị ASCII thuần**.
@@ -171,12 +172,12 @@ MIS/
 ├── README.md                              # Tài liệu tổng quan dự án (file này)
 ├── TOAN_BO_DU_AN_UNIGUARD_ACL.md          # Tài liệu giải thích chi tiết từng thành phần (Tiếng Việt)
 ├── UniGuard_ACL_Thuc_Nghiem.ipynb         # Jupyter Notebook tương tác chạy toàn bộ thực nghiệm & biểu đồ
-├── api_server.py                          # Server API v2.0 (nạp .joblib + OpenCV Pixel Matching)
-├── app_streamlit.py                       # Web Demo tương tác Streamlit (Quét URL, X-Ray, OpenCV, Biểu đồ H1-H5)
+├── api_server.py                          # Server API v2.1 (nạp .joblib, Domain/Path Calibration, SHAP pred_contrib & OpenCV)
+├── app_streamlit.py                       # Web Demo tương tác Streamlit (Quét URL, X-Ray, OpenCV Multi-Patch, Biểu đồ H1-H5)
 ├── chay_extension_server.bat              # File bật nhanh AI Extension Server bằng 1 click trên Windows
 ├── chay_streamlit_demo.bat                # File bật nhanh Web Demo Streamlit bằng 1 click trên Windows
 ├── chay_thu_t14.py                        # Công cụ X-Ray soi mã Unicode, Hex UTF-8 và bit nhị phân URL
-├── requirements.txt                       # Thư viện Python cần thiết (incl. Pillow, OpenCV)
+├── requirements.txt                       # Thư viện Python cần thiết (incl. LightGBM, Pillow, OpenCV, Streamlit, Plotly)
 ├── configs/                               # Cấu hình & Tri thức Phòng thủ 3 Tầng
 │   ├── config.yaml                        # Cấu hình seed & tham số audit chuẩn
 │   ├── confusables.txt                    # Bảng chuẩn Unicode Consortium UTS #39 (6.767 quy tắc)
@@ -195,10 +196,10 @@ MIS/
 │   ├── features/                          # unicode_features.py, lexical_features.py, visual_ascii.py, dual_view.py (66 chiều)
 │   ├── evaluation/                        # metrics.py (F1, PR-AUC, FPR, Forgetting Rate)
 │   └── models/                            # uniguard_acl.py (UniGuard-ACL + 5 chiến lược đối chứng)
-├── tests/                                 # Unit Tests: test_lexical_features, test_unicode_features (20/20), test_visual_ascii (12/12)
+├── tests/                                 # Unit Tests: test_lexical_features, test_unicode_features (20/20), test_visual_ascii
 ├── reports/                               # Báo cáo kiểm toán rò rỉ dữ liệu & mô tả dữ liệu thực
-├── results/                               # Kết quả CSV, 4 biểu đồ PNG & uniguard_acl_model.joblib (460.4 KB)
-└── scripts/                               # Script tải dữ liệu thực tế từ PhishTank & Tranco
+├── results/                               # Kết quả CSV, 4 biểu đồ PNG & uniguard_acl_model.joblib (UniGuard-ACL-v2.1-Debiased)
+└── scripts/                               # Script tải dữ liệu & build_production_model.py (đóng gói .joblib thực chiến)
 ```
 
 ---
